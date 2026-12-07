@@ -3,7 +3,11 @@
 Corren contra una copia desechable de la app, nunca contra la tuya: antes de cada
 prueba se REEMPLAZAN todos los datos (sesiones, exámenes, errores y fechas).
 
-    WEB_PORT=8090 docker compose -p certi-test up --build -d
+    docker compose --profile test run --rm --build e2e   # todo en contenedores
+    docker compose --profile test down                   # bajar la copia
+
+O desde tu máquina, con la copia arriba (`docker compose --profile test up -d web-test`):
+
     E2E_BASE_URL=http://localhost:8090 pytest e2e
 
 Por seguridad se niegan a correr contra el puerto 8080 (el de la app de uso diario).
@@ -11,8 +15,8 @@ Por seguridad se niegan a correr contra el puerto 8080 (el de la app de uso diar
 
 import json
 import os
+import time
 import urllib.request
-from datetime import date
 
 import pytest
 from playwright.sync_api import Page, sync_playwright
@@ -46,10 +50,15 @@ def api() -> Api:
             "levanta una copia con `WEB_PORT=8090 docker compose -p certi-test up --build -d`.",
             returncode=2,
         )
-    try:
-        _req("GET", "/health")
-    except OSError as e:
-        pytest.exit(f"No responde {BASE_URL}: {e}. ¿Está arriba el stack de pruebas?", returncode=2)
+    deadline = time.monotonic() + 60
+    while True:
+        try:
+            _req("GET", "/health")
+            break
+        except OSError as e:
+            if time.monotonic() > deadline:
+                pytest.exit(f"No responde {BASE_URL}: {e}. ¿Está arriba la copia de pruebas?", returncode=2)
+            time.sleep(1)
     return Api()
 
 
@@ -96,7 +105,12 @@ def page(browser, reset) -> Page:
         "console",
         lambda m: m.type == "error" and "Failed to load resource" not in m.text and pg.errors.append(m.text),
     )
-    pg.on("dialog", lambda d: d.accept())
+    # La app usa su propio modal: una ventana nativa (confirm/alert/prompt) es un error.
+    def on_dialog(d):
+        pg.errors.append(f"ventana nativa del navegador ({d.type}): {d.message}")
+        d.dismiss()
+
+    pg.on("dialog", on_dialog)
     yield pg
     ctx.close()
     assert not pg.errors, f"Errores de JavaScript en la página: {pg.errors}"
@@ -108,4 +122,5 @@ def goto(page: Page, path: str) -> None:
 
 
 def today() -> str:
-    return date.today().isoformat()
+    """Fecha de hoy según la API (su zona horaria), no la del contenedor de pruebas."""
+    return _req("GET", "/stats/dashboard")["today"]

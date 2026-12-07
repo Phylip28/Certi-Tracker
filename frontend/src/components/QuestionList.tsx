@@ -4,6 +4,7 @@ import { fmtDate } from "../format";
 import { useAction, useStore } from "../store";
 import { ErrorBox, useNames } from "./common";
 import { QuestionForm } from "./QuestionForm";
+import { useConfirm } from "./ConfirmDialog";
 
 export function Boxes({ box }: { box: number }) {
   return (
@@ -35,6 +36,7 @@ export function QuestionList({
 }) {
   const { bump, notify } = useStore();
   const del = useAction();
+  const confirm = useConfirm();
   const names = useNames();
   const [open, setOpen] = useState<number | null>(null);
   const [editing, setEditing] = useState<number | null>(null);
@@ -93,7 +95,13 @@ export function QuestionList({
                       <button
                         className="ghost danger"
                         onClick={async () => {
-                          if (!confirm("¿Borrar esta pregunta? También sale del repaso.")) return;
+                          const ok = await confirm({
+                            title: "¿Borrar esta pregunta?",
+                            body: <p>«{m.question.length > 90 ? `${m.question.slice(0, 90)}…` : m.question}». También sale del repaso.</p>,
+                            confirmLabel: "Borrar pregunta",
+                            danger: true,
+                          });
+                          if (!ok) return;
                           if (await del.run(() => api.deleteMistake(m.id))) {
                             setOpen(null);
                             bump();

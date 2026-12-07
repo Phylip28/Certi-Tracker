@@ -64,23 +64,42 @@ npm install
 npm run dev                          # http://localhost:5173, reenvía /api al backend
 ```
 
+Si cambias `app/models.py`, genera la migración con
+`alembic revision --autogenerate -m "descripción"` y revísala antes de aplicarla.
+
 ## Pruebas de punta a punta (Playwright)
 
 Recorren la app en un navegador real: temporizador, exámenes, preguntas, repaso con teclado,
-validaciones, modo sin conexión y desborde en móvil. **Borran los datos** de la instancia contra la
-que corren, así que van contra una copia aparte (puerto 8090, su propio volumen):
+modales de confirmación, validaciones, modo sin conexión y desborde en móvil.
+
+**Borran los datos** de la instancia contra la que corren, por eso usan una copia aparte que vive en
+el mismo `docker-compose.yml`, bajo el perfil `test`: `db-test`, `api-test` y `web-test` (puerto
+8090). Esa copia tiene su propia red y su base en memoria, así que nunca toca tus datos y al bajarla
+no queda nada. Las pruebas se niegan a correr contra el puerto 8080.
 
 ```bash
-WEB_PORT=8090 docker compose -p certi-test up --build -d   # copia desechable
-pip install -r e2e/requirements.txt && playwright install chromium
-E2E_BASE_URL=http://localhost:8090 pytest e2e
-docker compose -p certi-test down -v                       # borrar la copia
+# Todo en contenedores (no necesitas Python ni Playwright en tu máquina):
+docker compose --profile test run --rm --build e2e
+
+# Ver la copia en el navegador: http://localhost:8090
+docker compose --profile test up -d --build web-test
 ```
 
-Se niegan a correr contra el puerto 8080.
+Para bajar contenedores, ten en cuenta que **`docker compose down` solo ve los servicios sin
+perfil**: apaga tu app, pero deja la copia de pruebas encendida.
 
-Si cambias `app/models.py`, genera la migración con
-`alembic revision --autogenerate -m "descripción"` y revísala antes de aplicarla.
+| Quiero bajar… | Comando |
+|---|---|
+| Solo la copia de pruebas | `docker compose --profile test down db-test api-test web-test` |
+| Todo (tu app y la copia; tus datos se conservan) | `docker compose --profile test down` |
+| Solo tu app | `docker compose down` |
+
+Si prefieres correr las pruebas desde tu máquina, con la copia arriba:
+
+```bash
+pip install -r e2e/requirements.txt && playwright install chromium
+E2E_BASE_URL=http://localhost:8090 pytest e2e
+```
 
 ## Arquitectura
 

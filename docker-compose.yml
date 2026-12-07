@@ -1,44 +1,107 @@
 name: certi-tracker
 
+# Servicios base, compartidos por la app de uso diario y la copia de pruebas.
+x-db: &db
+  image: postgres:17-alpine
+  environment:
+    POSTGRES_USER: ${POSTGRES_USER:-certi}
+    POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-certi}
+    POSTGRES_DB: ${POSTGRES_DB:-certi}
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+    interval: 5s
+    timeout: 3s
+    retries: 10
+
+x-api: &api
+  build: ./backend
+  image: certi-tracker-api
+  environment:
+    DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-certi}:${POSTGRES_PASSWORD:-certi}@db:5432/${POSTGRES_DB:-certi}
+    APP_TIMEZONE: ${APP_TIMEZONE:-America/Bogota}
+  healthcheck:
+    test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
+    interval: 10s
+    timeout: 3s
+    retries: 5
+
+x-web: &web
+  build: ./frontend
+  image: certi-tracker-web
+
 services:
+  # --- App de uso diario (sin perfil: siempre se levanta) -----------------
   db:
-    image: postgres:17-alpine
+    <<: *db
     restart: unless-stopped
-    environment:
-      POSTGRES_USER: ${POSTGRES_USER:-certi}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-certi}
-      POSTGRES_DB: ${POSTGRES_DB:-certi}
     volumes:
       - db-data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
 
   api:
-    build: ./backend
+    <<: *api
     restart: unless-stopped
-    environment:
-      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-certi}:${POSTGRES_PASSWORD:-certi}@db:5432/${POSTGRES_DB:-certi}
-      APP_TIMEZONE: ${APP_TIMEZONE:-America/Bogota}
     depends_on:
       db:
         condition: service_healthy
-    healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
-      interval: 10s
-      timeout: 3s
-      retries: 5
 
   web:
-    build: ./frontend
+    <<: *web
     restart: unless-stopped
     ports:
       - "${WEB_PORT:-8080}:80"
     depends_on:
       api:
         condition: service_healthy
+
+  # --- Copia desechable para pruebas (perfil "test") ----------------------
+  # Vive en su propia red, donde se llama igual que la real (db, api), así la
+  # misma imagen y el mismo nginx.conf sirven sin cambios y nunca tocan tus datos.
+  # La base va en memoria (tmpfs): al bajarla no queda nada.
+  db-test:
+    <<: *db
+    profiles: [test]
+    tmpfs:
+      - /var/lib/postgresql/data
+    networks:
+      test:
+        aliases: [db]
+
+  api-test:
+    <<: *api
+    profiles: [test]
+    depends_on:
+      db-test:
+        condition: service_healthy
+    networks:
+      test:
+        aliases: [api]
+
+  web-test:
+    <<: *web
+    profiles: [test]
+    ports:
+      - "${WEB_TEST_PORT:-8090}:80"
+    depends_on:
+      api-test:
+        condition: service_healthy
+    networks:
+      test:
+
+  # Pruebas de punta a punta, con Chromium incluido: no hace falta instalar
+  # Python ni Playwright en tu máquina.  docker compose --profile test run --rm e2e
+  e2e:
+    profiles: [test]
+    build: ./e2e
+    environment:
+      E2E_BASE_URL: http://web-test
+    depends_on:
+      web-test:
+        condition: service_started
+    networks:
+      test:
+
+networks:
+  test:
 
 volumes:
   db-data:

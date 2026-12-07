@@ -122,6 +122,8 @@ button.primary:hover { background: var(--primary-hover); border-color: var(--pri
 button.soft { background: var(--primary-soft); border-color: transparent; color: var(--primary-ink); font-weight: 600; }
 button.soft:hover { filter: brightness(0.97); }
 button.danger { color: var(--bad); }
+button.destructive { background: var(--danger); border-color: var(--danger); color: var(--on-danger); font-weight: 600; }
+button.destructive:hover { background: var(--danger-hover); border-color: var(--danger-hover); }
 button.ghost { border-color: transparent; background: transparent; padding: 4px 8px; }
 button.ghost:hover { background: var(--surface-2); }
 button.big { padding: 12px 22px; font-size: 1.05rem; }
@@ -182,6 +184,32 @@ kbd {
 }
 .keys { display: flex; gap: 14px; flex-wrap: wrap; font-size: var(--fs-xs); color: var(--text-2); margin-top: 14px; }
 @media (hover: none) { .keys { display: none; } }
+
+/* --- Modal de confirmación ------------------------------------------------------- */
+.modal {
+  padding: 0; border: 0; background: transparent; color: var(--text);
+  width: min(460px, calc(100vw - 24px)); max-width: none; max-height: calc(100dvh - 24px);
+}
+.modal::backdrop { background: var(--scrim); }
+.modal[open] { animation: modal-in 0.16s ease-out; }
+.modal[open]::backdrop { animation: fade-in 0.16s ease-out; }
+@keyframes modal-in { from { opacity: 0; transform: translateY(6px) scale(0.98); } }
+@keyframes fade-in { from { opacity: 0; } }
+.modal-box {
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+  box-shadow: var(--shadow-2); padding: 22px 22px 18px;
+}
+.modal-box h2 { font-size: var(--fs-lg); }
+.modal-body { margin-top: 8px; color: var(--text-2); line-height: 1.5; }
+.modal-body p { margin: 0 0 6px; }
+.modal-body strong { color: var(--text); }
+.modal-check { margin-top: 14px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--surface-2); }
+.modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; flex-wrap: wrap; }
+@media (max-width: 600px) {
+  .modal { margin: auto auto 12px; }
+  .modal-actions { flex-direction: column-reverse; }
+  .modal-actions button { width: 100%; padding: 11px 14px; }
+}
 
 /* --- Aviso breve tras una acción ------------------------------------------------ */
 .toast {

@@ -101,6 +101,11 @@
   --warn-bg: #fff4d6;
   --bad: #c62f30;
   --bad-bg: #fde8e8;
+  /* Botón de acción destructiva (relleno): igual en los dos modos, blanco encima 5:1. */
+  --danger: #c62f30;
+  --danger-hover: #a8262a;
+  --on-danger: #ffffff;
+  --scrim: rgba(28, 14, 56, 0.48); /* fondo detrás de un modal */
 
   --radius-card: var(--radius);
   font-family: var(--font-sans);
@@ -141,6 +146,7 @@
     --warn-bg: #3a2c0b;
     --bad: #f07071;
     --bad-bg: #3a1616;
+    --scrim: rgba(0, 0, 0, 0.62);
     --shadow-1: none;
     --shadow-2: 0 8px 24px rgba(0, 0, 0, 0.5);
   }

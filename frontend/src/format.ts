@@ -71,3 +71,8 @@ export function daysLabel(days: number): string {
   if (days === 1) return "mañana";
   return `en ${days} días`;
 }
+
+/** "1 sesión", "3 sesiones". */
+export function plural(n: number, one: string, many: string): string {
+  return `${n.toLocaleString("es-CO")} ${n === 1 ? one : many}`;
+}

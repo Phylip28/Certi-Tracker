@@ -1,11 +1,11 @@
 import { useMemo, useState } from "react";
+import { useWidth } from "./useWidth";
 import { KIND_LABEL, KINDS, type ByKind } from "../api";
 import { fmtDate, fmtMinutes } from "../format";
 import { KIND_COLOR, KindLegend } from "./common";
 
 type Day = { date: string } & ByKind;
 
-const W = 720;
 const H = 220;
 const PAD = { top: 12, right: 8, bottom: 26, left: 36 };
 const GAP = 2; // separación entre segmentos apilados
@@ -13,6 +13,7 @@ const GAP = 2; // separación entre segmentos apilados
 /** Barras apiladas por día: teoría / práctica / evaluación, con línea de meta diaria. */
 export function DailyChart({ days, goal }: { days: Day[]; goal: number }) {
   const [hover, setHover] = useState<number | null>(null);
+  const [ref, W] = useWidth<HTMLDivElement>();
 
   const { max, ticks } = useMemo(() => {
     const top = Math.max(goal, ...days.map((d) => d.teoria + d.practica + d.evaluacion), 30);
@@ -28,12 +29,13 @@ export function DailyChart({ days, goal }: { days: Day[]; goal: number }) {
   const slot = innerW / days.length;
   const barW = Math.max(4, Math.min(22, slot * 0.62));
   const y = (v: number) => PAD.top + innerH - (v / max) * innerH;
-  const labelEvery = days.length > 21 ? 7 : days.length > 10 ? 2 : 1;
+  // Una etiqueta cada ~56 px como mínimo, para que no se encimen en pantallas angostas.
+  const labelEvery = Math.max(1, Math.ceil(56 / slot));
 
   const hovered = hover != null ? days[hover] : null;
 
   return (
-    <div className="chart">
+    <div className="chart" ref={ref}>
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Minutos de estudio por día" onMouseLeave={() => setHover(null)}>
         {ticks.map((t) => (
           <g key={t}>

@@ -22,6 +22,12 @@ class DomainOut(ORM):
     position: int
 
 
+class DomainIn(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    code: str | None = Field(None, max_length=20)  # si falta, se asigna D1, D2…
+    weight: float = Field(0, ge=0, le=1)  # 0.30 = 30 %
+
+
 class CertificationOut(ORM):
     id: int
     code: str

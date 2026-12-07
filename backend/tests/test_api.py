@@ -192,3 +192,31 @@ def test_delete_tool_keeps_sessions(client, tools):
     assert client.delete(f"/api/tools/{tid}").status_code == 204
     sessions = client.get("/api/sessions").json()
     assert sessions[0]["id"] == s["id"] and sessions[0]["tool_id"] is None
+
+
+def test_domains_crud(client, domains):
+    r = client.post("/api/domains", json={"name": "Redes híbridas", "weight": 0.1})
+    assert r.status_code == 201 and r.json()["code"] == "D5"
+    new = r.json()
+    assert [d["code"] for d in client.get("/api/domains").json()][-1] == "D5"
+    assert client.post("/api/domains", json={"name": "redes HÍBRIDAS"}).status_code == 409
+    assert client.post("/api/domains", json={"name": "Redes híbridas"}).status_code == 409
+    assert client.put(f"/api/domains/{new['id']}", json={"name": "x", "code": "D1"}).status_code == 409
+
+    upd = client.put(f"/api/domains/{new['id']}", json={"name": "Redes", "weight": 0.15, "code": "EXTRA"}).json()
+    assert upd["name"] == "Redes" and upd["code"] == "EXTRA" and upd["weight"] == 0.15
+
+    # un examen con desglose en el dominio nuevo; al borrarlo, el resultado se va y el examen queda
+    client.post("/api/exams", json={"taken_on": "2026-12-05", "questions_total": 65, "score_pct": 70,
+                                     "results": [{"domain_id": new["id"], "correct": 5, "total": 10},
+                                                 {"domain_id": domains[0]["id"], "correct": 6, "total": 10}]})
+    s = client.post("/api/sessions", json={"started_at": "2026-12-01T15:00:00Z", "minutes": 20, "domain_id": new["id"]}).json()
+    assert client.delete(f"/api/domains/{new['id']}").status_code == 204
+    exam = client.get("/api/exams").json()[0]
+    assert [r["domain_id"] for r in exam["results"]] == [domains[0]["id"]]
+    assert client.get("/api/sessions").json()[0]["domain_id"] is None
+    assert s["id"]
+
+    for d in domains[1:]:
+        assert client.delete(f"/api/domains/{d['id']}").status_code == 204
+    assert client.delete(f"/api/domains/{domains[0]['id']}").status_code == 409  # queda al menos uno

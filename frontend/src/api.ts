@@ -213,6 +213,11 @@ export const api = {
   updateCertification: (body: Partial<Omit<Certification, "id" | "code" | "domains">>) =>
     request<Certification>("PATCH", "/certification", body),
 
+  createDomain: (body: { name: string; code?: string | null; weight: number }) => request<Domain>("POST", "/domains", body),
+  updateDomain: (id: number, body: { name: string; code?: string | null; weight: number }) =>
+    request<Domain>("PUT", `/domains/${id}`, body),
+  deleteDomain: (id: number) => request<void>("DELETE", `/domains/${id}`),
+
   tools: () => request<Tool[]>("GET", "/tools"),
   createTool: (body: ToolInput) => request<Tool>("POST", "/tools", body),
   updateTool: (id: number, body: ToolInput) => request<Tool>("PUT", `/tools/${id}`, body),

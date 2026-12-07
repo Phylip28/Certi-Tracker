@@ -86,9 +86,11 @@
   background: var(--page);
 }
 
-/* ======================= Tokens semánticos · oscuro ====================== */
-@media (prefers-color-scheme: dark) {
-  :root {
+/* ======================= Tokens semánticos · oscuro ======================
+ * Se activan con <html data-theme="dark">. src/theme.ts lo pone según la
+ * elección del usuario (botón de la barra lateral) o, si no eligió, según el
+ * sistema operativo. */
+:root[data-theme="dark"] {
     color-scheme: dark;
     --page: #110e18;
     --surface: #1a1625;
@@ -118,4 +120,3 @@
     --shadow-1: none;
     --shadow-2: 0 8px 24px rgba(0, 0, 0, 0.5);
   }
-}

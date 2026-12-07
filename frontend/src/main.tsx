@@ -10,6 +10,7 @@ import { Sessions } from "./pages/Sessions";
 import { Settings } from "./pages/Settings";
 import { Tools } from "./pages/Tools";
 import { StoreProvider, useElapsed, useLoad, useStore } from "./store";
+import { useTheme } from "./theme";
 import "./styles.css";
 
 function TimerPill() {
@@ -21,6 +22,31 @@ function TimerPill() {
       <span className={`dot ${active.is_paused ? "paused" : ""}`} />
       {fmtClock(elapsed)}
     </span>
+  );
+}
+
+function ThemeToggle() {
+  const [theme, toggle] = useTheme();
+  const dark = theme === "dark";
+  return (
+    <button
+      className="theme-toggle"
+      onClick={toggle}
+      aria-label={dark ? "Cambiar a modo claro" : "Cambiar a modo oscuro"}
+      title={dark ? "Cambiar a modo claro" : "Cambiar a modo oscuro"}
+    >
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        {dark ? (
+          <>
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+          </>
+        ) : (
+          <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" />
+        )}
+      </svg>
+      <span className="label">{dark ? "Modo claro" : "Modo oscuro"}</span>
+    </button>
   );
 }
 
@@ -49,6 +75,9 @@ function Shell() {
           <NavLink to="/herramientas">Herramientas</NavLink>
           <NavLink to="/ajustes">Ajustes</NavLink>
         </nav>
+        <div className="sidebar-foot">
+          <ThemeToggle />
+        </div>
       </aside>
       <main className="main">
         {error && <div className="error" style={{ marginBottom: 16 }}>{error}</div>}

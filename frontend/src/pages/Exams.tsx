@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api, type Exam, type ExamInput } from "../api";
 import { ConfidenceBars, TargetBadge } from "../components/ConfidenceBars";
 import { ErrorBox, ToolSelect, useNames } from "../components/common";
+import { DomainBreakdown, type BreakdownRow } from "../components/DomainBreakdown";
 import { QuestionForm } from "../components/QuestionForm";
 import { QuestionList } from "../components/QuestionList";
 import { ScoreTrend } from "../components/ScoreTrend";
@@ -24,11 +25,15 @@ function ExamForm({ initial, onDone }: { initial?: Exam; onDone: (saved?: Exam) 
     is_retake: initial?.is_retake ?? false,
     notes: initial?.notes ?? "",
   });
-  // Por id de dominio, para no depender de que la certificación ya haya cargado.
-  const [rows, setRows] = useState<Record<number, { correct: string; total: string }>>(() =>
-    Object.fromEntries((initial?.results ?? []).map((r) => [r.domain_id, { correct: String(r.correct), total: String(r.total) }])),
+  // Empieza con los dominios de la certificación (cuando ya cargó) o con el desglose guardado.
+  const [rows, setRows] = useState<BreakdownRow[] | null>(() =>
+    initial?.results.length
+      ? initial.results.map((r) => ({ domain_id: r.domain_id, correct: String(r.correct), total: String(r.total) }))
+      : null,
   );
-  const rowOf = (id: number) => rows[id] ?? { correct: "", total: "" };
+  useEffect(() => {
+    if (rows === null && domains.length) setRows(domains.map((d) => ({ domain_id: d.id, correct: "", total: "" })));
+  }, [rows, domains]);
   const [error, setError] = useState<string | null>(null);
   const set = (patch: Partial<typeof f>) => setF((x) => ({ ...x, ...patch }));
 
@@ -42,8 +47,8 @@ function ExamForm({ initial, onDone }: { initial?: Exam; onDone: (saved?: Exam) 
       score_pct: Number(f.score_pct),
       is_retake: f.is_retake,
       notes: f.notes,
-      results: domains
-        .map((d) => ({ domain_id: d.id, ...rowOf(d.id) }))
+      results: (rows ?? [])
+        .filter((r) => domains.some((d) => d.id === r.domain_id))
         .filter((r) => r.correct !== "" && r.total !== "")
         .map((r) => ({ domain_id: r.domain_id, correct: Number(r.correct), total: Number(r.total) })),
     };
@@ -62,7 +67,7 @@ function ExamForm({ initial, onDone }: { initial?: Exam; onDone: (saved?: Exam) 
     <div className="card stack">
       <h2>{initial ? "Editar registro" : "Registrar un examen que presentaste"}</h2>
       <div className="row">
-        <label className="field">Fecha<input type="date" value={f.taken_on} onChange={(e) => set({ taken_on: e.target.value })} /></label>
+        <label className="field pair">Fecha<input type="date" value={f.taken_on} onChange={(e) => set({ taken_on: e.target.value })} /></label>
         <label className="field" style={{ flex: 1.4 }}>
           Fuente
           <ToolSelect value={f.tool_id} onChange={(v) => set({ tool_id: v })} emptyLabel="Otra fuente" />
@@ -73,8 +78,8 @@ function ExamForm({ initial, onDone }: { initial?: Exam; onDone: (saved?: Exam) 
         </label>
       </div>
       <div className="row">
-        <label className="field">Preguntas<input type="number" min={1} value={f.questions_total} onChange={(e) => set({ questions_total: e.target.value })} /></label>
-        <label className="field">Tiempo (min)<input type="number" min={0} value={f.duration_minutes} onChange={(e) => set({ duration_minutes: e.target.value })} /></label>
+        <label className="field pair">Preguntas<input type="number" min={1} value={f.questions_total} onChange={(e) => set({ questions_total: e.target.value })} /></label>
+        <label className="field pair">Tiempo (min)<input type="number" min={0} value={f.duration_minutes} onChange={(e) => set({ duration_minutes: e.target.value })} /></label>
         <label className="field">Puntaje final (%)<input type="number" min={0} max={100} step="0.1" value={f.score_pct} onChange={(e) => set({ score_pct: e.target.value })} /></label>
       </div>
       <label className="check">
@@ -84,28 +89,7 @@ function ExamForm({ initial, onDone }: { initial?: Exam; onDone: (saved?: Exam) 
       <label className="field">Notas<input value={f.notes} onChange={(e) => set({ notes: e.target.value })} placeholder="Me faltó tiempo, dudé mucho en redes…" /></label>
       <details open={initial ? initial.results.length > 0 : false}>
         <summary>Desglose por dominio (opcional, si el simulacro lo da)</summary>
-        <table style={{ marginTop: 8 }}>
-          <thead>
-            <tr><th>Dominio</th><th className="right">Correctas</th><th className="right">De</th></tr>
-          </thead>
-          <tbody>
-            {domains.map((d) => (
-              <tr key={d.id}>
-                <td>{d.code} · {d.name}</td>
-                {(["correct", "total"] as const).map((k) => (
-                  <td key={k} className="right" style={{ width: 100 }}>
-                    <input
-                      type="number"
-                      min={0}
-                      value={rowOf(d.id)[k]}
-                      onChange={(e) => setRows((rs) => ({ ...rs, [d.id]: { ...rowOf(d.id), [k]: e.target.value } }))}
-                    />
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        {rows && <DomainBreakdown rows={rows} onChange={setRows} />}
       </details>
       <ErrorBox error={error} />
       <div className="row">
@@ -224,28 +208,28 @@ export function Exams() {
             {exams.map((e) => (
               <div className="exam-item" key={e.id}>
                 <div className="exam-row">
-                  <div className="small">
+                  <div className="small er-date">
                     <div>{fmtDate(e.taken_on, { day: "numeric", month: "short" })}</div>
                     <div className="muted">{fmtDate(e.taken_on, { weekday: "long" })}</div>
                   </div>
-                  <div style={{ minWidth: 0 }}>
+                  <div className="er-source">
                     <div style={{ fontWeight: 600 }}>
                       {sourceName(e)} {e.is_retake && <span className="badge">Repetición</span>}
                     </div>
                     {e.notes && <div className="small muted" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{e.notes}</div>}
                   </div>
-                  <div className="small">
+                  <div className="small er-q">
                     <div className="num">{e.questions_total} preguntas</div>
                     <div className="muted num">{e.duration_minutes != null ? fmtMinutes(e.duration_minutes) : "sin tiempo"}</div>
                   </div>
-                  <div className="small">
+                  <div className="small er-c">
                     <div><span className="status fallada" style={{ width: 18, height: 18 }}>✗</span> <span className="num">{e.wrong_logged}</span></div>
                     <div style={{ marginTop: 2 }}><span className="status dudosa" style={{ width: 18, height: 18 }}>?</span> <span className="num">{e.unsure_logged}</span></div>
                   </div>
-                  <div className="score" style={{ color: conf && e.score_pct / 100 >= conf.target ? "var(--good)" : undefined }}>
+                  <div className="score er-score" style={{ color: conf && e.score_pct / 100 >= conf.target ? "var(--good)" : undefined }}>
                     {e.score_pct.toFixed(0)} %
                   </div>
-                  <div className="row" style={{ gap: 4, justifyContent: "flex-end" }}>
+                  <div className="row er-actions" style={{ gap: 4, justifyContent: "flex-end" }}>
                     <button className={open === e.id ? "primary" : "soft"} onClick={() => setOpen(open === e.id ? null : e.id)}>
                       Preguntas
                     </button>

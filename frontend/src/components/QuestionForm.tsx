@@ -83,7 +83,7 @@ export function QuestionForm({
         {!compact && <span className="small muted">Escríbelo con tus palabras.</span>}
       </div>
       <div className="row">
-        <label className="field" style={{ maxWidth: 90, minWidth: 70 }}>
+        <label className="field pair" style={{ maxWidth: 90, minWidth: 70 }}>
           Nº
           <input
             type="number"
@@ -92,7 +92,7 @@ export function QuestionForm({
             onChange={(e) => set({ question_number: e.target.value ? Number(e.target.value) : null })}
           />
         </label>
-        <label className="field">Dominio<DomainSelect value={m.domain_id} onChange={(v) => set({ domain_id: v })} /></label>
+        <label className="field pair">Dominio<DomainSelect value={m.domain_id} onChange={(v) => set({ domain_id: v })} /></label>
         <label className="field" style={{ maxWidth: 200 }}>
           Servicio
           <input placeholder="RDS, SQS, VPC…" value={m.service} onChange={(e) => set({ service: e.target.value })} />

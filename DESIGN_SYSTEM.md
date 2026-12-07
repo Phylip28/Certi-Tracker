@@ -94,6 +94,25 @@ no se usan como color de una serie.
 | `.chip` | Filtros que se activan y desactivan |
 | `.progress` | Barras de avance |
 
+## Modo claro y oscuro
+
+Los tokens oscuros se activan con `<html data-theme="dark">`. El botón de la barra lateral
+alterna entre los dos modos y guarda la elección en `localStorage`. Si nunca se eligió, se sigue
+al sistema operativo. Un script corto en `index.html` aplica el tema antes de pintar, así no
+hay destello. La lógica está en `src/theme.ts`.
+
+## Responsive
+
+| Ancho | Qué cambia |
+|---|---|
+| ≤ 1100 px | Métricas de 4 en 2 columnas; las acciones de cada examen bajan a su propia línea |
+| ≤ 900 px | La barra lateral pasa a ser una barra superior fija, con la navegación deslizable; las grillas pasan a 1 columna |
+| ≤ 600 px | Formularios a lo ancho (con pares cortos lado a lado), exámenes y sesiones apilados como tarjetas, herramientas 2 por fila, preguntas en una sola línea |
+
+Las gráficas se dibujan al ancho real de su contenedor (`useWidth`), así el texto conserva
+siempre su tamaño. En pantallas táctiles las acciones que en escritorio aparecen al pasar el
+mouse están siempre visibles.
+
 ## Cómo cambiar la identidad
 
 1. Cambia la rampa `--purple-*` en `tokens.css`.

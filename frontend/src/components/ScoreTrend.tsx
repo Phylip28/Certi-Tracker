@@ -1,14 +1,15 @@
 import { useState } from "react";
+import { useWidth } from "./useWidth";
 import type { Exam } from "../api";
 import { fmtDate } from "../format";
 
-const W = 720;
 const H = 200;
 const PAD = { top: 14, right: 16, bottom: 26, left: 36 };
 
 /** Puntaje final de cada simulacro en el tiempo, con la línea de meta. */
 export function ScoreTrend({ exams, target, sourceName }: { exams: Exam[]; target: number; sourceName: (e: Exam) => string }) {
   const [hover, setHover] = useState<number | null>(null);
+  const [ref, W] = useWidth<HTMLDivElement>();
   const pts = [...exams].sort((a, b) => (a.taken_on === b.taken_on ? a.id - b.id : a.taken_on < b.taken_on ? -1 : 1));
   if (pts.length === 0) return null;
 
@@ -19,9 +20,10 @@ export function ScoreTrend({ exams, target, sourceName }: { exams: Exam[]; targe
   const counted = pts.map((e, i) => ({ e, i })).filter(({ e }) => !e.is_retake);
   const line = counted.map(({ e, i }, k) => `${k ? "L" : "M"}${x(i)},${y(e.score_pct)}`).join(" ");
   const h = hover != null ? pts[hover] : null;
+  const labelEvery = Math.max(1, Math.ceil(60 / (innerW / Math.max(1, pts.length - 1))));
 
   return (
-    <div className="chart">
+    <div className="chart" ref={ref}>
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Puntaje de los simulacros en el tiempo" onMouseLeave={() => setHover(null)}>
         {[0, 25, 50, 75, 100].map((t) => (
           <g key={t}>
@@ -52,12 +54,13 @@ export function ScoreTrend({ exams, target, sourceName }: { exams: Exam[]; targe
             />
           </g>
         ))}
-        {pts.length <= 12 &&
-          pts.map((e, i) => (
+        {pts.map((e, i) =>
+          i % labelEvery !== (pts.length - 1) % labelEvery ? null : (
             <text key={e.id} x={x(i)} y={H - 8} textAnchor="middle">
               {fmtDate(e.taken_on, { day: "numeric", month: "short" })}
             </text>
-          ))}
+          ),
+        )}
       </svg>
       {h && hover != null && (
         <div className="tooltip" style={{ left: `${(x(hover) / W) * 100}%`, top: `${(y(h.score_pct) / H) * 100}%` }}>

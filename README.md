@@ -13,14 +13,14 @@ Reemplaza a Anki, la hoja de cálculo y las notas sueltas. Todo queda en un solo
 | **Exámenes** | Registro de cada simulacro que presentas: fuente, cantidad de preguntas, tiempo y puntaje final. El desglose por dominio es opcional. Incluye el puntaje reciente (últimos 3, pesos 3-2-1), el mejor puntaje, el ritmo por pregunta comparado con el examen real y la evolución en el tiempo. Desde cada examen anotas sus preguntas **falladas** o **dudosas**. Las repeticiones de un simulacro se guardan, pero no cuentan. |
 | **Errores** | Lista compacta de todas las preguntas falladas o dudosas (de exámenes o de otras fuentes), con una línea por pregunta. Al hacer clic se despliegan tu respuesta, la correcta y el patrón. Puedes filtrar por estado, dominio, servicio, fuente o texto, y ver los servicios donde más fallas. Cada pregunta es también una tarjeta de repaso espaciado (Leitner: 1 → 3 → 7 → 14 → 30 días). |
 | **Herramientas** | Tarjetas con imagen (la subes tú, o se usa un ícono según el tipo), tipo de sesión, fase y tiempo registrado. |
-| **Ajustes** | Fecha del examen, meta diaria, puntaje objetivo, fechas límite y respaldo/restauración en JSON. |
+| **Ajustes** | Fecha del examen, meta diaria, puntaje objetivo, **dominios** (vienen los oficiales; se pueden renombrar, reponderar, borrar y agregar), fechas límite y respaldo/restauración en JSON. |
 
 > **¿Por qué hay un tipo "evaluación"?** Para que las horas de simulacros no inflen la
 > práctica y el balance entre teoría y práctica siga sirviendo.
 
 ## Identidad visual
 
-Morado sobre blanco. Los colores, radios y sombras viven en
+Morado sobre blanco, con modo oscuro (botón en la barra lateral) y diseño responsive. Los colores, radios y sombras viven en
 [`frontend/src/theme/tokens.css`](frontend/src/theme/tokens.css), y las reglas de uso en
 [`DESIGN_SYSTEM.md`](DESIGN_SYSTEM.md).
 

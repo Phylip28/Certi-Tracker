@@ -1,0 +1,132 @@
+from collections import defaultdict
+from datetime import date, timedelta
+
+from fastapi import APIRouter, Depends, Query
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.db import get_db
+from app.deps import active_certification
+from app.models import SESSION_KINDS, Deadline, Mistake, StudySession, Tool
+from app.routers.exams import compute_confidence
+from app.routers.sessions import to_out
+from app.services.sessions import duration_minutes
+from app.services.timeutil import local_date, now_utc, today_local
+
+router = APIRouter(prefix="/api/stats", tags=["estadísticas"])
+
+
+def _empty() -> dict[str, float]:
+    return {k: 0.0 for k in SESSION_KINDS}
+
+
+def _round(d: dict[str, float]) -> dict[str, float]:
+    return {k: round(v, 1) for k, v in d.items()}
+
+
+def streaks(active_days: set[date], today: date) -> tuple[int, int]:
+    """(racha actual, mejor racha). Si hoy aún no estudias, la racha de ayer sigue viva."""
+    current = 0
+    day = today if today in active_days else today - timedelta(days=1)
+    while day in active_days:
+        current += 1
+        day -= timedelta(days=1)
+    best = run = 0
+    prev: date | None = None
+    for d in sorted(active_days):
+        run = run + 1 if prev and d - prev == timedelta(days=1) else 1
+        best = max(best, run)
+        prev = d
+    return current, best
+
+
+@router.get("/dashboard")
+def dashboard(days: int = Query(30, ge=7, le=180), db: Session = Depends(get_db)):
+    cert = active_certification(db)
+    today = today_local()
+    week_start = today - timedelta(days=today.weekday())
+    now = now_utc()
+
+    total, week, today_kind = _empty(), _empty(), _empty()
+    per_day: dict[date, dict[str, float]] = defaultdict(_empty)
+    per_domain: dict[int | None, float] = defaultdict(float)
+    count = 0
+    active = None
+
+    for s in db.scalars(select(StudySession)):
+        minutes = duration_minutes(s, now)
+        day = local_date(s.started_at)
+        count += 1
+        total[s.kind] += minutes
+        per_day[day][s.kind] += minutes
+        per_domain[s.domain_id] += minutes
+        if day >= week_start:
+            week[s.kind] += minutes
+        if day == today:
+            today_kind[s.kind] += minutes
+        if s.ended_at is None:
+            active = to_out(s)
+
+    series = []
+    for i in range(days - 1, -1, -1):
+        d = today - timedelta(days=i)
+        series.append({"date": d.isoformat(), **_round(per_day.get(d, _empty()))})
+
+    current_streak, best_streak = streaks({d for d, v in per_day.items() if sum(v.values()) > 0}, today)
+
+    upcoming = [
+        {"label": d.label, "due_on": d.due_on.isoformat(), "days_left": (d.due_on - today).days, "source": "deadline"}
+        for d in db.scalars(select(Deadline).where(Deadline.due_on >= today))
+    ]
+    upcoming += [
+        {
+            "label": f"Vence: {t.name}",
+            "due_on": t.expires_on.isoformat(),
+            "days_left": (t.expires_on - today).days,
+            "source": "tool",
+        }
+        for t in db.scalars(select(Tool).where(Tool.expires_on.is_not(None), Tool.expires_on >= today))
+    ]
+    upcoming.sort(key=lambda x: x["due_on"])
+
+    domain_names = {d.id: d for d in cert.domains}
+    by_domain = [
+        {
+            "domain_id": d.id,
+            "code": d.code,
+            "name": d.name,
+            "minutes": round(per_domain.get(d.id, 0), 1),
+        }
+        for d in cert.domains
+    ]
+    unassigned = sum(v for k, v in per_domain.items() if k not in domain_names)
+    if unassigned:
+        by_domain.append({"domain_id": None, "code": "—", "name": "Sin dominio", "minutes": round(unassigned, 1)})
+
+    conf = compute_confidence(db)
+    reviews_due = db.scalar(select(func.count(Mistake.id)).where(Mistake.next_review_on <= today)) or 0
+    mistakes_total = db.scalar(select(func.count(Mistake.id))) or 0
+
+    return {
+        "today": today.isoformat(),
+        "certification": {
+            "code": cert.code,
+            "name": cert.name,
+            "exam_date": cert.exam_date.isoformat() if cert.exam_date else None,
+            "days_to_exam": (cert.exam_date - today).days if cert.exam_date else None,
+            "daily_goal_minutes": cert.daily_goal_minutes,
+            "target": cert.target_score / 100,
+        },
+        "totals": {"by_kind": _round(total), "minutes": round(sum(total.values()), 1), "sessions": count},
+        "week": {"by_kind": _round(week), "minutes": round(sum(week.values()), 1), "start": week_start.isoformat()},
+        "today_minutes": {"by_kind": _round(today_kind), "minutes": round(sum(today_kind.values()), 1)},
+        "streak": {"current": current_streak, "best": best_streak},
+        "daily": series,
+        "by_domain": by_domain,
+        "upcoming": upcoming,
+        "reviews_due": reviews_due,
+        "mistakes_total": mistakes_total,
+        "readiness": conf["readiness"],
+        "coverage": conf["coverage"],
+        "active_session": active,
+    }

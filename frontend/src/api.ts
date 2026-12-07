@@ -1,0 +1,241 @@
+// Cliente de la API y tipos compartidos.
+
+export type Kind = "teoria" | "practica" | "evaluacion";
+
+export const KINDS: Kind[] = ["teoria", "practica", "evaluacion"];
+
+export const KIND_LABEL: Record<Kind, string> = {
+  teoria: "Teoría",
+  practica: "Práctica",
+  evaluacion: "Evaluación",
+};
+
+export interface Domain {
+  id: number;
+  code: string;
+  name: string;
+  weight: number;
+  position: number;
+}
+
+export interface Certification {
+  id: number;
+  code: string;
+  name: string;
+  exam_date: string | null;
+  target_score: number;
+  daily_goal_minutes: number;
+  domains: Domain[];
+}
+
+export interface Tool {
+  id: number;
+  name: string;
+  purpose: string;
+  phase: string;
+  default_kind: Kind;
+  url: string | null;
+  expires_on: string | null;
+  is_active: boolean;
+  minutes: number;
+}
+
+export type ToolInput = Omit<Tool, "id" | "minutes">;
+
+export interface StudySession {
+  id: number;
+  started_at: string;
+  ended_at: string | null;
+  paused_at: string | null;
+  kind: Kind;
+  topic: string;
+  notes: string;
+  tool_id: number | null;
+  domain_id: number | null;
+  elapsed_seconds: number;
+  is_running: boolean;
+  is_paused: boolean;
+}
+
+export interface DomainResult {
+  domain_id: number;
+  correct: number;
+  total: number;
+}
+
+export interface Exam {
+  id: number;
+  taken_on: string;
+  name: string;
+  tool_id: number | null;
+  is_retake: boolean;
+  duration_minutes: number | null;
+  notes: string;
+  results: DomainResult[];
+  correct: number;
+  total: number;
+  pct: number;
+  weighted_pct: number;
+}
+
+export type ExamInput = Omit<Exam, "id" | "correct" | "total" | "pct" | "weighted_pct">;
+
+export interface DomainConfidence {
+  domain_id: number;
+  code: string;
+  name: string;
+  weight: number;
+  attempts: number;
+  historic: number | null;
+  recent: number | null;
+  trend: number | null;
+  history: number[];
+}
+
+export interface Confidence {
+  target: number;
+  readiness: number | null;
+  coverage: number;
+  domains: DomainConfidence[];
+}
+
+export interface Mistake {
+  id: number;
+  source: string;
+  exam_id: number | null;
+  tool_id: number | null;
+  domain_id: number | null;
+  service: string;
+  question: string;
+  my_answer: string;
+  pattern: string;
+  box: number;
+  next_review_on: string;
+  last_reviewed_on: string | null;
+  review_count: number;
+  created_at: string;
+}
+
+export type MistakeInput = Pick<
+  Mistake,
+  "source" | "exam_id" | "tool_id" | "domain_id" | "service" | "question" | "my_answer" | "pattern"
+>;
+
+export interface Deadline {
+  id: number;
+  label: string;
+  due_on: string;
+  notes: string;
+}
+
+export type ByKind = Record<Kind, number>;
+
+export interface Dashboard {
+  today: string;
+  certification: {
+    code: string;
+    name: string;
+    exam_date: string | null;
+    days_to_exam: number | null;
+    daily_goal_minutes: number;
+    target: number;
+  };
+  totals: { by_kind: ByKind; minutes: number; sessions: number };
+  week: { by_kind: ByKind; minutes: number; start: string };
+  today_minutes: { by_kind: ByKind; minutes: number };
+  streak: { current: number; best: number };
+  daily: ({ date: string } & ByKind)[];
+  by_domain: { domain_id: number | null; code: string; name: string; minutes: number }[];
+  upcoming: { label: string; due_on: string; days_left: number; source: "deadline" | "tool" }[];
+  reviews_due: number;
+  mistakes_total: number;
+  readiness: number | null;
+  coverage: number;
+  active_session: StudySession | null;
+}
+
+export class ApiError extends Error {
+  constructor(public status: number, message: string) {
+    super(message);
+  }
+}
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const res = await fetch(`/api${path}`, {
+    method,
+    headers: body !== undefined ? { "Content-Type": "application/json" } : undefined,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+  if (!res.ok) {
+    let message = `Error ${res.status}`;
+    try {
+      const data = await res.json();
+      if (typeof data.detail === "string") message = data.detail;
+      else if (Array.isArray(data.detail))
+        message = data.detail.map((d: { msg: string }) => d.msg).join(" · ");
+    } catch {
+      /* respuesta sin JSON */
+    }
+    throw new ApiError(res.status, message);
+  }
+  return res.status === 204 ? (undefined as T) : res.json();
+}
+
+export const api = {
+  certification: () => request<Certification>("GET", "/certification"),
+  updateCertification: (body: Partial<Omit<Certification, "id" | "code" | "domains">>) =>
+    request<Certification>("PATCH", "/certification", body),
+
+  tools: () => request<Tool[]>("GET", "/tools"),
+  createTool: (body: ToolInput) => request<Tool>("POST", "/tools", body),
+  updateTool: (id: number, body: ToolInput) => request<Tool>("PUT", `/tools/${id}`, body),
+  deleteTool: (id: number) => request<void>("DELETE", `/tools/${id}`),
+
+  sessions: (params: { from?: string; to?: string; limit?: number } = {}) => {
+    const q = new URLSearchParams(
+      Object.entries(params).filter(([, v]) => v !== undefined) as [string, string][],
+    );
+    return request<StudySession[]>("GET", `/sessions${q.size ? `?${q}` : ""}`);
+  },
+  activeSession: () => request<StudySession | null>("GET", "/sessions/active"),
+  startSession: (body: { kind?: Kind | null; topic: string; tool_id: number | null; domain_id: number | null }) =>
+    request<StudySession>("POST", "/sessions/start", body),
+  pauseSession: (id: number) => request<StudySession>("POST", `/sessions/${id}/pause`),
+  resumeSession: (id: number) => request<StudySession>("POST", `/sessions/${id}/resume`),
+  stopSession: (id: number, body: { notes?: string; topic?: string }) =>
+    request<StudySession>("POST", `/sessions/${id}/stop`, body),
+  createSession: (body: {
+    started_at: string;
+    minutes: number;
+    kind?: Kind | null;
+    topic: string;
+    notes: string;
+    tool_id: number | null;
+    domain_id: number | null;
+  }) => request<StudySession>("POST", "/sessions", body),
+  updateSession: (id: number, body: Partial<{ kind: Kind; topic: string; notes: string; tool_id: number | null; domain_id: number | null; started_at: string; minutes: number }>) =>
+    request<StudySession>("PATCH", `/sessions/${id}`, body),
+  deleteSession: (id: number) => request<void>("DELETE", `/sessions/${id}`),
+
+  exams: () => request<Exam[]>("GET", "/exams"),
+  createExam: (body: ExamInput) => request<Exam>("POST", "/exams", body),
+  updateExam: (id: number, body: ExamInput) => request<Exam>("PUT", `/exams/${id}`, body),
+  deleteExam: (id: number) => request<void>("DELETE", `/exams/${id}`),
+  confidence: () => request<Confidence>("GET", "/confidence"),
+
+  mistakes: (due = false) => request<Mistake[]>("GET", `/mistakes${due ? "?due=true" : ""}`),
+  createMistake: (body: MistakeInput) => request<Mistake>("POST", "/mistakes", body),
+  updateMistake: (id: number, body: MistakeInput) => request<Mistake>("PUT", `/mistakes/${id}`, body),
+  reviewMistake: (id: number, correct: boolean) =>
+    request<Mistake>("POST", `/mistakes/${id}/review`, { correct }),
+  deleteMistake: (id: number) => request<void>("DELETE", `/mistakes/${id}`),
+
+  deadlines: () => request<Deadline[]>("GET", "/deadlines"),
+  createDeadline: (body: Omit<Deadline, "id">) => request<Deadline>("POST", "/deadlines", body),
+  deleteDeadline: (id: number) => request<void>("DELETE", `/deadlines/${id}`),
+
+  dashboard: () => request<Dashboard>("GET", "/stats/dashboard"),
+
+  importData: (payload: unknown) =>
+    request<{ imported: Record<string, number> }>("POST", "/data/import", payload),
+};

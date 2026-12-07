@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { api, type Certification, type StudySession, type Tool } from "./api";
 
 interface Store {
@@ -12,6 +12,9 @@ interface Store {
   bump: () => void;
   setActive: (s: StudySession | null) => void;
   error: string | null;
+  /** Mensaje breve que confirma una acción ("Sesión guardada"). */
+  toast: { id: number; text: string } | null;
+  notify: (text: string) => void;
 }
 
 const Ctx = createContext<Store | null>(null);
@@ -31,6 +34,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const bump = useCallback(() => setVersion((v) => v + 1), []);
 
+  const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
+  const notify = useCallback((text: string) => setToast({ id: Date.now(), text }), []);
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 2600);
+    return () => clearTimeout(t);
+  }, [toast]);
+
   useEffect(() => {
     Promise.all([api.certification(), api.tools(), api.activeSession()])
       .then(([c, t, a]) => {
@@ -39,11 +50,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setActive(a);
         setError(null);
       })
-      .catch((e) => setError(`No se pudo conectar con la API: ${e.message}`));
+      .catch((e) => setError(e.message));
   }, [version, setActive]);
 
   return (
-    <Ctx.Provider value={{ cert, tools, active, activeFetchedAt, version, bump, setActive, error }}>
+    <Ctx.Provider value={{ cert, tools, active, activeFetchedAt, version, bump, setActive, error, toast, notify }}>
       {children}
     </Ctx.Provider>
   );
@@ -71,6 +82,34 @@ export function useLoad<T>(fn: () => Promise<T>, deps: unknown[] = []) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [version, ...deps]);
   return { data, error };
+}
+
+/**
+ * Ejecuta una acción que habla con la API: evita que un doble clic la mande dos veces,
+ * marca `busy` mientras corre y guarda el mensaje de error, si lo hay.
+ * Devuelve true si la acción terminó bien.
+ */
+export function useAction() {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const running = useRef(false);
+  const run = useCallback(async (fn: () => Promise<unknown>): Promise<boolean> => {
+    if (running.current) return false;
+    running.current = true;
+    setBusy(true);
+    setError(null);
+    try {
+      await fn();
+      return true;
+    } catch (e) {
+      setError((e as Error).message);
+      return false;
+    } finally {
+      running.current = false;
+      setBusy(false);
+    }
+  }, []);
+  return { busy, error, setError, run };
 }
 
 /** Segundos transcurridos del temporizador activo, actualizado cada segundo. */

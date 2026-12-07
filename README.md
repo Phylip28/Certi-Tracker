@@ -64,6 +64,21 @@ npm install
 npm run dev                          # http://localhost:5173, reenvía /api al backend
 ```
 
+## Pruebas de punta a punta (Playwright)
+
+Recorren la app en un navegador real: temporizador, exámenes, preguntas, repaso con teclado,
+validaciones, modo sin conexión y desborde en móvil. **Borran los datos** de la instancia contra la
+que corren, así que van contra una copia aparte (puerto 8090, su propio volumen):
+
+```bash
+WEB_PORT=8090 docker compose -p certi-test up --build -d   # copia desechable
+pip install -r e2e/requirements.txt && playwright install chromium
+E2E_BASE_URL=http://localhost:8090 pytest e2e
+docker compose -p certi-test down -v                       # borrar la copia
+```
+
+Se niegan a correr contra el puerto 8080.
+
 Si cambias `app/models.py`, genera la migración con
 `alembic revision --autogenerate -m "descripción"` y revísala antes de aplicarla.
 

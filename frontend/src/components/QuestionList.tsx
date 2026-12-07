@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { api, STATUS_LABEL, type Exam, type Mistake } from "../api";
 import { fmtDate } from "../format";
-import { useStore } from "../store";
-import { useNames } from "./common";
+import { useAction, useStore } from "../store";
+import { ErrorBox, useNames } from "./common";
 import { QuestionForm } from "./QuestionForm";
 
 export function Boxes({ box }: { box: number }) {
@@ -33,7 +33,8 @@ export function QuestionList({
   exams?: Exam[];
   showSource?: boolean;
 }) {
-  const { bump } = useStore();
+  const { bump, notify } = useStore();
+  const del = useAction();
   const names = useNames();
   const [open, setOpen] = useState<number | null>(null);
   const [editing, setEditing] = useState<number | null>(null);
@@ -54,7 +55,7 @@ export function QuestionList({
             <span className="qtext">{m.question}</span>
             <span className="qmeta">
               {m.service && <span className="badge">{m.service}</span>}
-              <span>{names.domainCode(m.domain_id)}</span>
+              {m.domain_id != null && <span>{names.domainCode(m.domain_id)}</span>}
               <Boxes box={m.box} />
             </span>
           </button>
@@ -85,17 +86,18 @@ export function QuestionList({
                   <div className="row spread small">
                     <span className="muted">
                       {showSource && <>{sourceOf(m)} · </>}
-                      {names.domain(m.domain_id)} · próximo repaso {fmtDate(m.next_review_on, { day: "numeric", month: "short" })}
+                      {m.domain_id != null && <>{names.domain(m.domain_id)} · </>}próximo repaso {fmtDate(m.next_review_on, { day: "numeric", month: "short" })}
                     </span>
                     <span>
                       <button className="ghost" onClick={() => setEditing(m.id)}>Editar</button>
                       <button
                         className="ghost danger"
                         onClick={async () => {
-                          if (confirm("¿Borrar esta pregunta?")) {
-                            await api.deleteMistake(m.id);
+                          if (!confirm("¿Borrar esta pregunta? También sale del repaso.")) return;
+                          if (await del.run(() => api.deleteMistake(m.id))) {
                             setOpen(null);
                             bump();
+                            notify("Pregunta borrada");
                           }
                         }}
                       >
@@ -103,6 +105,7 @@ export function QuestionList({
                       </button>
                     </span>
                   </div>
+                  <ErrorBox error={del.error} />
                 </>
               )}
             </div>

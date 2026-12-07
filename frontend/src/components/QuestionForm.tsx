@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { api, STATUS_LABEL, type Mistake, type MistakeInput, type QuestionStatus } from "../api";
-import { useStore } from "../store";
+import { useAction, useStore } from "../store";
 import { DomainSelect, ErrorBox, ToolSelect } from "./common";
 
 const EMPTY: MistakeInput = {
@@ -45,19 +45,22 @@ export function QuestionForm({
   onDone: () => void;
   compact?: boolean;
 }) {
-  const { bump } = useStore();
+  const { bump, notify } = useStore();
+  const { busy, error, setError, run } = useAction();
   const [m, setM] = useState<MistakeInput>(initial ? { ...initial } : { ...EMPTY, exam_id: examId ?? null });
-  const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(0);
   const set = (patch: Partial<MistakeInput>) => setM((x) => ({ ...x, ...patch }));
   const linked = m.exam_id != null;
 
   async function save(another: boolean) {
-    try {
+    if (!m.question.trim()) {
+      setError("Escribe la pregunta, aunque sea en una línea.");
+      return;
+    }
+    await run(async () => {
       if (initial) await api.updateMistake(initial.id, m);
       else await api.createMistake(m);
       bump();
-      setError(null);
       if (another) {
         setM((x) => ({
           ...EMPTY,
@@ -67,10 +70,11 @@ export function QuestionForm({
           question_number: x.question_number != null ? x.question_number + 1 : null,
         }));
         setSaved((n) => n + 1);
-      } else onDone();
-    } catch (e) {
-      setError((e as Error).message);
-    }
+      } else {
+        notify(initial ? "Pregunta actualizada" : "Pregunta guardada");
+        onDone();
+      }
+    });
   }
 
   return (
@@ -136,8 +140,14 @@ export function QuestionForm({
       </label>
       <ErrorBox error={error} />
       <div className="row">
-        <button className="primary" disabled={!m.question} onClick={() => save(false)}>Guardar</button>
-        {!initial && <button className="soft" disabled={!m.question} onClick={() => save(true)}>Guardar y anotar otra</button>}
+        <button className="primary" disabled={!m.question.trim() || busy} onClick={() => save(false)}>
+          {busy ? "Guardando…" : "Guardar"}
+        </button>
+        {!initial && (
+          <button className="soft" disabled={!m.question.trim() || busy} onClick={() => save(true)}>
+            Guardar y anotar otra
+          </button>
+        )}
         <button className="ghost" onClick={onDone}>Cerrar</button>
       </div>
     </div>

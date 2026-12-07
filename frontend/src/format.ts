@@ -1,4 +1,6 @@
 export function fmtMinutes(minutes: number): string {
+  // Una sesión de segundos no es "0 min": así se ve que sí quedó registrada.
+  if (minutes > 0 && minutes < 0.5) return "< 1 min";
   const m = Math.round(minutes);
   if (m < 60) return `${m} min`;
   const h = Math.floor(m / 60);
@@ -8,6 +10,18 @@ export function fmtMinutes(minutes: number): string {
 
 export function fmtHours(minutes: number): string {
   return (minutes / 60).toLocaleString("es-CO", { maximumFractionDigits: 1 });
+}
+
+/** Número con coma decimal, como el resto de la interfaz ("1,8"). */
+export function fmtNum(value: number, digits = 1): string {
+  return value.toLocaleString("es-CO", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+}
+
+/** Cambio en puntos porcentuales: "▲ 4 pts", "▼ 2 pts" o "sin cambio". */
+export function fmtTrend(trend: number): string {
+  const pts = Math.round(trend * 100);
+  if (pts === 0) return "sin cambio";
+  return `${pts > 0 ? "▲" : "▼"} ${Math.abs(pts)} pts`;
 }
 
 export function fmtClock(totalSeconds: number): string {
@@ -21,7 +35,7 @@ export function fmtClock(totalSeconds: number): string {
 
 export function fmtPct(value: number | null | undefined, digits = 0): string {
   if (value === null || value === undefined) return "—";
-  return `${(value * 100).toFixed(digits)} %`;
+  return `${fmtNum(value * 100, digits)} %`;
 }
 
 /** "2026-12-07" → "lun 7 dic" (sin desfase de zona horaria). */

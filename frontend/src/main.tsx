@@ -1,6 +1,6 @@
-import { StrictMode } from "react";
+import { StrictMode, useEffect } from "react";
 import { createRoot } from "react-dom/client";
-import { BrowserRouter, NavLink, Route, Routes } from "react-router-dom";
+import { BrowserRouter, NavLink, Route, Routes, useLocation } from "react-router-dom";
 import { api } from "./api";
 import { fmtClock } from "./format";
 import { Dashboard } from "./pages/Dashboard";
@@ -11,6 +11,10 @@ import { Settings } from "./pages/Settings";
 import { Tools } from "./pages/Tools";
 import { StoreProvider, useElapsed, useLoad, useStore } from "./store";
 import { useTheme } from "./theme";
+import "@fontsource-variable/bricolage-grotesque/opsz.css";
+import "@fontsource/atkinson-hyperlegible-next/400.css";
+import "@fontsource/atkinson-hyperlegible-next/600.css";
+import "@fontsource/atkinson-hyperlegible-next/700.css";
 import "./styles.css";
 
 function TimerPill() {
@@ -50,12 +54,43 @@ function ThemeToggle() {
   );
 }
 
+const TITLES: Record<string, string> = {
+  "/": "Inicio",
+  "/sesiones": "Sesiones",
+  "/examenes": "Exámenes",
+  "/errores": "Errores",
+  "/herramientas": "Herramientas",
+  "/ajustes": "Ajustes",
+};
+
+/** Título de la pestaña según la página. */
+function usePageTitle() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    const t = TITLES[pathname] ?? "Página no encontrada";
+    document.title = `${t} · Certi-Tracker`;
+  }, [pathname]);
+}
+
+function Toast() {
+  const { toast } = useStore();
+  if (!toast) return null;
+  return (
+    <div className="toast" role="status" key={toast.id}>
+      <span className="ok" aria-hidden>✓</span>
+      {toast.text}
+    </div>
+  );
+}
+
 function Shell() {
-  const { error } = useStore();
+  const { error, bump } = useStore();
   const { data: due } = useLoad(() => api.mistakes({ due: true }));
+  usePageTitle();
 
   return (
     <div className="app">
+      <a className="skip-link" href="#contenido">Saltar al contenido</a>
       <aside className="sidebar">
         <div className="brand">
           <span className="brand-mark">
@@ -65,12 +100,15 @@ function Shell() {
           </span>
           Certi-Tracker
         </div>
-        <nav className="nav stack" style={{ gap: 2 }}>
+        <nav className="nav stack" style={{ gap: 2 }} aria-label="Secciones">
           <NavLink to="/" end>Inicio</NavLink>
           <NavLink to="/sesiones">Sesiones <TimerPill /></NavLink>
           <NavLink to="/examenes">Exámenes</NavLink>
           <NavLink to="/errores">
-            Errores {due && due.length > 0 && <span className="count">{due.length}</span>}
+            Errores{" "}
+            {due && due.length > 0 && (
+              <span className="count" aria-label={`${due.length} por repasar hoy`}>{due.length}</span>
+            )}
           </NavLink>
           <NavLink to="/herramientas">Herramientas</NavLink>
           <NavLink to="/ajustes">Ajustes</NavLink>
@@ -79,8 +117,13 @@ function Shell() {
           <ThemeToggle />
         </div>
       </aside>
-      <main className="main">
-        {error && <div className="error" style={{ marginBottom: 16 }}>{error}</div>}
+      <main className="main" id="contenido" tabIndex={-1}>
+        {error && (
+          <div className="error offline" role="alert">
+            <span>{error}</span>
+            <button onClick={bump}>Reintentar</button>
+          </div>
+        )}
         <Routes>
           <Route path="/" element={<Dashboard />} />
           <Route path="/sesiones" element={<Sessions />} />
@@ -88,9 +131,17 @@ function Shell() {
           <Route path="/errores" element={<Mistakes />} />
           <Route path="/herramientas" element={<Tools />} />
           <Route path="/ajustes" element={<Settings />} />
-          <Route path="*" element={<div className="empty">Página no encontrada.</div>} />
+          <Route
+            path="*"
+            element={
+              <div className="empty">
+                Esta dirección no existe. <NavLink to="/">Volver al inicio</NavLink>
+              </div>
+            }
+          />
         </Routes>
       </main>
+      <Toast />
     </div>
   );
 }

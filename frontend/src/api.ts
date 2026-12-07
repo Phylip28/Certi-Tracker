@@ -187,19 +187,81 @@ export class ApiError extends Error {
   }
 }
 
+/** Nombre legible de cada campo que valida la API, para los mensajes de error. */
+const FIELD_LABEL: Record<string, string> = {
+  minutes: "Minutos",
+  started_at: "Inicio",
+  score_pct: "Puntaje",
+  questions_total: "Preguntas",
+  duration_minutes: "Tiempo",
+  target_score: "Puntaje objetivo",
+  daily_goal_minutes: "Meta diaria",
+  weight: "Peso",
+  name: "Nombre",
+  label: "Descripción",
+  question: "Pregunta",
+  question_number: "Número de pregunta",
+  correct: "Correctas",
+  total: "Total",
+  image: "Imagen",
+  taken_on: "Fecha",
+  due_on: "Fecha",
+};
+
+type PydanticError = { msg: string; type?: string; loc?: (string | number)[]; ctx?: Record<string, unknown> };
+
+/** Traduce un error de validación de FastAPI/pydantic a una frase en español. */
+export function validationMessage(d: PydanticError): string {
+  const key = [...(d.loc ?? [])].reverse().find((x) => typeof x === "string" && x !== "body") as string | undefined;
+  const field = key ? (FIELD_LABEL[key] ?? key) : "Un campo";
+  const c = d.ctx ?? {};
+  const n = (v: unknown) => Number(v).toLocaleString("es-CO");
+  switch (d.type) {
+    case "less_than_equal":
+      return `${field}: el máximo es ${n(c.le)}.`;
+    case "less_than":
+      return `${field}: debe ser menor que ${n(c.lt)}.`;
+    case "greater_than_equal":
+      return `${field}: el mínimo es ${n(c.ge)}.`;
+    case "greater_than":
+      return `${field}: debe ser mayor que ${n(c.gt)}.`;
+    case "string_too_short":
+    case "missing":
+      return `${field}: es obligatorio.`;
+    case "string_too_long":
+      return `${field}: admite hasta ${n(c.max_length)} caracteres.`;
+    case "int_parsing":
+    case "float_parsing":
+    case "int_from_float":
+      return `${field}: escribe un número válido.`;
+    case "date_from_datetime_parsing":
+    case "date_parsing":
+    case "datetime_parsing":
+    case "datetime_from_date_parsing":
+      return `${field}: escribe una fecha válida.`;
+    default:
+      // Los validadores propios ya escriben en español ("Value error, …").
+      return d.msg.replace(/^Value error, /, "");
+  }
+}
+
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const res = await fetch(`/api${path}`, {
-    method,
-    headers: body !== undefined ? { "Content-Type": "application/json" } : undefined,
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-  });
+  let res: Response;
+  try {
+    res = await fetch(`/api${path}`, {
+      method,
+      headers: body !== undefined ? { "Content-Type": "application/json" } : undefined,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    throw new ApiError(0, "No hay conexión con el servidor. Revisa que los contenedores estén arriba y vuelve a intentar.");
+  }
   if (!res.ok) {
-    let message = `Error ${res.status}`;
+    let message = res.status >= 500 ? `El servidor falló (error ${res.status}). Vuelve a intentar.` : `Error ${res.status}`;
     try {
       const data = await res.json();
       if (typeof data.detail === "string") message = data.detail;
-      else if (Array.isArray(data.detail))
-        message = data.detail.map((d: { msg: string }) => d.msg).join(" · ");
+      else if (Array.isArray(data.detail)) message = data.detail.map(validationMessage).join(" ");
     } catch {
       /* respuesta sin JSON */
     }

@@ -2,15 +2,14 @@ import { useEffect, useState } from "react";
 import { api, type Domain } from "../api";
 import { ErrorBox } from "../components/common";
 import { daysLabel, fmtDate, todayISO } from "../format";
-import { useLoad, useStore } from "../store";
+import { useAction, useLoad, useStore } from "../store";
 
 function GoalCard() {
-  const { cert, bump } = useStore();
+  const { cert, bump, notify } = useStore();
+  const { busy, error, run } = useAction();
   const [examDate, setExamDate] = useState("");
   const [goal, setGoal] = useState(90);
   const [target, setTarget] = useState(80);
-  const [msg, setMsg] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!cert) return;
@@ -24,7 +23,6 @@ function GoalCard() {
     <div className="card stack">
       <div className="card-head">
         <h2>Meta: {cert.code}</h2>
-        {msg && <span className="badge good">✓ {msg}</span>}
       </div>
       <div className="row">
         <label className="field">Fecha del examen<input type="date" value={examDate} onChange={(e) => setExamDate(e.target.value)} /></label>
@@ -35,19 +33,16 @@ function GoalCard() {
       <div className="row">
         <button
           className="primary"
-          onClick={async () => {
-            try {
+          disabled={busy}
+          onClick={() =>
+            run(async () => {
               await api.updateCertification({ exam_date: examDate || null, daily_goal_minutes: goal, target_score: target });
               bump();
-              setError(null);
-              setMsg("Guardado");
-              setTimeout(() => setMsg(null), 2000);
-            } catch (e) {
-              setError((e as Error).message);
-            }
-          }}
+              notify("Meta guardada");
+            })
+          }
         >
-          Guardar
+          {busy ? "Guardando…" : "Guardar meta"}
         </button>
       </div>
     </div>
@@ -167,11 +162,11 @@ function DomainsCard() {
 }
 
 function DeadlinesCard() {
-  const { bump } = useStore();
+  const { bump, notify } = useStore();
   const { data: deadlines } = useLoad(api.deadlines);
   const [label, setLabel] = useState("");
   const [dueOn, setDueOn] = useState(todayISO());
-  const [error, setError] = useState<string | null>(null);
+  const { busy, error, run } = useAction();
   const today = todayISO();
 
   return (
@@ -194,7 +189,19 @@ function DeadlinesCard() {
                   <td className="num">{fmtDate(d.due_on, { day: "numeric", month: "short", year: "numeric" })}</td>
                   <td className="small muted">{left < 0 ? "pasó" : daysLabel(left)}</td>
                   <td className="right">
-                    <button className="ghost danger" onClick={async () => { await api.deleteDeadline(d.id); bump(); }}>Borrar</button>
+                    <button
+                      className="ghost danger"
+                      aria-label={`Borrar ${d.label}`}
+                      onClick={async () => {
+                        if (!confirm(`¿Borrar «${d.label}»?`)) return;
+                        if (await run(() => api.deleteDeadline(d.id))) {
+                          bump();
+                          notify("Fecha borrada");
+                        }
+                      }}
+                    >
+                      Borrar
+                    </button>
                   </td>
                 </tr>
               );
@@ -208,17 +215,15 @@ function DeadlinesCard() {
         <label className="field" style={{ flex: 2 }}>Qué pasa<input placeholder="Ej.: Termina el acceso a Udemy" value={label} onChange={(e) => setLabel(e.target.value)} /></label>
         <label className="field">Fecha<input type="date" value={dueOn} onChange={(e) => setDueOn(e.target.value)} /></label>
         <button
-          disabled={!label}
-          onClick={async () => {
-            try {
+          disabled={!label.trim() || !dueOn || busy}
+          onClick={() =>
+            run(async () => {
               await api.createDeadline({ label, due_on: dueOn, notes: "" });
               setLabel("");
-              setError(null);
               bump();
-            } catch (e) {
-              setError((e as Error).message);
-            }
-          }}
+              notify("Fecha agregada");
+            })
+          }
         >
           Agregar
         </button>
@@ -255,7 +260,13 @@ function BackupCard() {
               if (!file) return;
               if (!confirm("Esto REEMPLAZA todos los datos actuales por los del archivo. ¿Continuar?")) return;
               try {
-                const res = await api.importData(JSON.parse(await file.text()));
+                let payload: unknown;
+                try {
+                  payload = JSON.parse(await file.text());
+                } catch {
+                  throw new Error(`«${file.name}» no es un respaldo válido: no se pudo leer como JSON. No se cambió nada.`);
+                }
+                const res = await api.importData(payload);
                 setError(null);
                 setMsg(`Restaurado: ${res.imported.study_sessions} sesiones, ${res.imported.exams} exámenes, ${res.imported.mistakes} errores.`);
                 bump();

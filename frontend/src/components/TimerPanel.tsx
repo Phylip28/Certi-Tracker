@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { api, KIND_LABEL, type Kind } from "../api";
-import { fmtClock, fmtDateTime } from "../format";
-import { useElapsed, useStore } from "../store";
+import { fmtClock, fmtDateTime, fmtMinutes } from "../format";
+import { useAction, useElapsed, useStore } from "../store";
 import { DomainSelect, ErrorBox, KindBadge, KindSelect, ToolSelect, useNames } from "./common";
 
 export function TimerPanel() {
-  const { active, setActive, bump, tools } = useStore();
+  const { active, setActive, bump, tools, notify } = useStore();
   const elapsed = useElapsed();
   const names = useNames();
   const [topic, setTopic] = useState("");
@@ -13,22 +13,9 @@ export function TimerPanel() {
   const [domainId, setDomainId] = useState<number | null>(null);
   const [kind, setKind] = useState<Kind | "">("");
   const [notes, setNotes] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const { busy, error, run } = useAction();
 
   const autoKind = toolId != null ? tools.find((t) => t.id === toolId)?.default_kind : undefined;
-
-  async function run(fn: () => Promise<unknown>) {
-    setBusy(true);
-    setError(null);
-    try {
-      await fn();
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
 
   if (!active) {
     return (
@@ -89,7 +76,7 @@ export function TimerPanel() {
       </div>
       <div className="timer">{fmtClock(elapsed)}</div>
       <div className="muted">
-        {active.topic || "Sin tema"} · {names.tool(active.tool_id)} · {names.domain(active.domain_id)}
+        {[active.topic || "Sin tema", names.tool(active.tool_id), names.domain(active.domain_id)].filter((x) => x !== "—").join(" · ")}
       </div>
       <label className="field">
         ¿Qué aprendiste? (se guarda al terminar)
@@ -111,11 +98,12 @@ export function TimerPanel() {
           disabled={busy}
           onClick={() =>
             run(async () => {
-              await api.stopSession(active.id, { notes });
+              const saved = await api.stopSession(active.id, { notes });
               setActive(null);
               setNotes("");
               setTopic("");
               bump();
+              notify(`Sesión guardada: ${fmtMinutes(saved.elapsed_seconds / 60)}`);
             })
           }
         >

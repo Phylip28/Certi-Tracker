@@ -6,14 +6,15 @@ import { DomainBreakdown, type BreakdownRow } from "../components/DomainBreakdow
 import { QuestionForm } from "../components/QuestionForm";
 import { QuestionList } from "../components/QuestionList";
 import { ScoreTrend } from "../components/ScoreTrend";
-import { fmtDate, fmtMinutes, fmtPct, todayISO } from "../format";
-import { useLoad, useStore } from "../store";
+import { fmtDate, fmtMinutes, fmtNum, fmtPct, todayISO } from "../format";
+import { useAction, useLoad, useStore } from "../store";
 
 // Ritmo del examen real SAA-C03: 130 minutos para 65 preguntas.
 const REAL_PACE = 130 / 65;
 
 function ExamForm({ initial, onDone }: { initial?: Exam; onDone: (saved?: Exam) => void }) {
-  const { cert, tools, bump } = useStore();
+  const { cert, tools, bump, notify } = useStore();
+  const { busy, error, run } = useAction();
   const domains = cert?.domains ?? [];
   const [f, setF] = useState({
     taken_on: initial?.taken_on ?? todayISO(),
@@ -34,7 +35,6 @@ function ExamForm({ initial, onDone }: { initial?: Exam; onDone: (saved?: Exam) 
   useEffect(() => {
     if (rows === null && domains.length) setRows(domains.map((d) => ({ domain_id: d.id, correct: "", total: "" })));
   }, [rows, domains]);
-  const [error, setError] = useState<string | null>(null);
   const set = (patch: Partial<typeof f>) => setF((x) => ({ ...x, ...patch }));
 
   async function save() {
@@ -52,13 +52,12 @@ function ExamForm({ initial, onDone }: { initial?: Exam; onDone: (saved?: Exam) 
         .filter((r) => r.correct !== "" && r.total !== "")
         .map((r) => ({ domain_id: r.domain_id, correct: Number(r.correct), total: Number(r.total) })),
     };
-    try {
+    await run(async () => {
       const saved = initial ? await api.updateExam(initial.id, body) : await api.createExam(body);
       bump();
+      notify(initial ? "Examen actualizado" : "Examen guardado. Anota abajo sus preguntas falladas o dudosas.");
       onDone(saved);
-    } catch (e) {
-      setError((e as Error).message);
-    }
+    });
   }
 
   const valid = f.score_pct !== "" && Number(f.questions_total) > 0;
@@ -93,7 +92,9 @@ function ExamForm({ initial, onDone }: { initial?: Exam; onDone: (saved?: Exam) 
       </details>
       <ErrorBox error={error} />
       <div className="row">
-        <button className="primary" onClick={save} disabled={!valid}>{initial ? "Guardar cambios" : "Guardar y anotar preguntas"}</button>
+        <button className="primary" onClick={save} disabled={!valid || busy}>
+          {busy ? "Guardando…" : initial ? "Guardar cambios" : "Guardar y anotar preguntas"}
+        </button>
         <button className="ghost" onClick={() => onDone()}>Cancelar</button>
       </div>
     </div>
@@ -126,7 +127,8 @@ function ExamQuestions({ exam }: { exam: Exam }) {
 }
 
 export function Exams() {
-  const { bump } = useStore();
+  const { bump, notify } = useStore();
+  const del = useAction();
   const names = useNames();
   const { data: conf } = useLoad(api.confidence);
   const { data: exams, error } = useLoad(api.exams);
@@ -172,13 +174,13 @@ export function Exams() {
           </div>
           <div className="card">
             <div className="stat-label">Mejor puntaje</div>
-            <div className="stat-value num">{best != null ? `${best.toFixed(0)} %` : "—"}</div>
+            <div className="stat-value num">{best != null ? `${fmtNum(best, 0)} %` : "—"}</div>
             <div className="stat-sub">meta {fmtPct(conf.target)}</div>
           </div>
           <div className="card">
             <div className="stat-label">Ritmo</div>
-            <div className="stat-value num">{pace != null ? `${pace.toFixed(1)} min` : "—"}</div>
-            <div className="stat-sub">por pregunta · el real da {REAL_PACE.toFixed(1)}</div>
+            <div className="stat-value num">{pace != null ? `${fmtNum(pace)} min` : "—"}</div>
+            <div className="stat-sub">por pregunta; en el real tienes {fmtNum(REAL_PACE)}</div>
           </div>
           <div className="card">
             <div className="stat-label">Exámenes</div>
@@ -200,8 +202,10 @@ export function Exams() {
 
       <div className="card">
         <div className="card-head"><h2>Registro</h2></div>
-        <ErrorBox error={error} />
-        {!exams?.length ? (
+        <ErrorBox error={error ?? del.error} />
+        {exams == null ? (
+          !error && <div className="empty">Cargando…</div>
+        ) : !exams.length ? (
           <div className="empty">Aún no registras exámenes. Cuando presentes un simulacro, anótalo aquí con su puntaje.</div>
         ) : (
           <div>
@@ -227,7 +231,7 @@ export function Exams() {
                     <div style={{ marginTop: 2 }}><span className="status dudosa" style={{ width: 18, height: 18 }}>?</span> <span className="num">{e.unsure_logged}</span></div>
                   </div>
                   <div className="score er-score" style={{ color: conf && e.score_pct / 100 >= conf.target ? "var(--good)" : undefined }}>
-                    {e.score_pct.toFixed(0)} %
+                    {fmtNum(e.score_pct, 0)} %
                   </div>
                   <div className="row er-actions" style={{ gap: 4, justifyContent: "flex-end" }}>
                     <button className={open === e.id ? "primary" : "soft"} onClick={() => setOpen(open === e.id ? null : e.id)}>
@@ -240,8 +244,11 @@ export function Exams() {
                         const n = e.wrong_logged + e.unsure_logged;
                         if (!confirm(`¿Borrar el registro de ${sourceName(e)}?`)) return;
                         const alsoQuestions = n > 0 && confirm(`¿Borrar también sus ${n} preguntas anotadas? (Cancelar = conservarlas en Errores)`);
-                        await api.deleteExam(e.id, alsoQuestions);
-                        bump();
+                        if (await del.run(() => api.deleteExam(e.id, alsoQuestions))) {
+                          if (open === e.id) setOpen(null);
+                          bump();
+                          notify("Examen borrado");
+                        }
                       }}
                     >
                       Borrar

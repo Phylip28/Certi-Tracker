@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { api, type Domain } from "../api";
 import { ErrorBox } from "../components/common";
-import { daysLabel, fmtDate, todayISO } from "../format";
+import { useConfirm } from "../components/ConfirmDialog";
+import { daysLabel, fmtDate, plural, todayISO } from "../format";
 import { useAction, useLoad, useStore } from "../store";
 
 function GoalCard() {
@@ -50,7 +51,8 @@ function GoalCard() {
 }
 
 function DomainRow({ d }: { d: Domain }) {
-  const { bump } = useStore();
+  const { bump, notify } = useStore();
+  const confirm = useConfirm();
   const [code, setCode] = useState(d.code);
   const [name, setName] = useState(d.name);
   const [weight, setWeight] = useState(String(Math.round(d.weight * 1000) / 10));
@@ -87,10 +89,22 @@ function DomainRow({ d }: { d: Domain }) {
           <button
             className="ghost danger"
             onClick={async () => {
-              if (!confirm(`¿Borrar el dominio «${d.name}»? Se quita de los desgloses de examen; las sesiones y preguntas que lo usaban quedan sin dominio.`)) return;
+              const ok = await confirm({
+                title: `¿Borrar el dominio ${d.code}?`,
+                body: (
+                  <>
+                    <p><strong>{d.name}</strong> se quita de los desgloses de examen.</p>
+                    <p>Las sesiones y preguntas que lo usaban se conservan, pero quedan sin dominio.</p>
+                  </>
+                ),
+                confirmLabel: "Borrar dominio",
+                danger: true,
+              });
+              if (!ok) return;
               try {
                 await api.deleteDomain(d.id);
                 bump();
+                notify("Dominio borrado");
               } catch (e) {
                 setError((e as Error).message);
               }
@@ -167,6 +181,7 @@ function DeadlinesCard() {
   const [label, setLabel] = useState("");
   const [dueOn, setDueOn] = useState(todayISO());
   const { busy, error, run } = useAction();
+  const confirm = useConfirm();
   const today = todayISO();
 
   return (
@@ -193,7 +208,13 @@ function DeadlinesCard() {
                       className="ghost danger"
                       aria-label={`Borrar ${d.label}`}
                       onClick={async () => {
-                        if (!confirm(`¿Borrar «${d.label}»?`)) return;
+                        const ok = await confirm({
+                          title: "¿Borrar esta fecha?",
+                          body: <p><strong>{d.label}</strong>, el {fmtDate(d.due_on, { day: "numeric", month: "long", year: "numeric" })}. Deja de salir en el inicio.</p>,
+                          confirmLabel: "Borrar fecha",
+                          danger: true,
+                        });
+                        if (!ok) return;
                         if (await run(() => api.deleteDeadline(d.id))) {
                           bump();
                           notify("Fecha borrada");
@@ -233,8 +254,11 @@ function DeadlinesCard() {
   );
 }
 
+type Backup = { exported_at?: string; study_sessions?: unknown[]; exams?: unknown[]; mistakes?: unknown[] };
+
 function BackupCard() {
   const { bump } = useStore();
+  const confirm = useConfirm();
   const [msg, setMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -258,17 +282,38 @@ function BackupCard() {
               const file = e.target.files?.[0];
               e.target.value = "";
               if (!file) return;
-              if (!confirm("Esto REEMPLAZA todos los datos actuales por los del archivo. ¿Continuar?")) return;
               try {
-                let payload: unknown;
+                // Primero se lee el archivo: así el modal dice qué trae, y un archivo roto
+                // se rechaza sin pedir confirmación.
+                let payload: Backup;
                 try {
                   payload = JSON.parse(await file.text());
                 } catch {
                   throw new Error(`«${file.name}» no es un respaldo válido: no se pudo leer como JSON. No se cambió nada.`);
                 }
+                const count = (x?: unknown[]) => (Array.isArray(x) ? x.length : 0);
+                const ok = await confirm({
+                  title: "¿Reemplazar todos tus datos?",
+                  body: (
+                    <>
+                      <p>
+                        <strong>{file.name}</strong>
+                        {payload.exported_at ? <>, exportado el {fmtDate(payload.exported_at, { day: "numeric", month: "long", year: "numeric" })}</> : null}, trae{" "}
+                        {plural(count(payload.study_sessions), "sesión", "sesiones")}, {plural(count(payload.exams), "examen", "exámenes")} y{" "}
+                        {plural(count(payload.mistakes), "pregunta", "preguntas")}.
+                      </p>
+                      <p>Todo lo que tienes ahora se borra y se cambia por eso. Si no tienes un respaldo reciente, descárgalo antes.</p>
+                    </>
+                  ),
+                  confirmLabel: "Reemplazar datos",
+                  danger: true,
+                });
+                if (!ok) return;
                 const res = await api.importData(payload);
                 setError(null);
-                setMsg(`Restaurado: ${res.imported.study_sessions} sesiones, ${res.imported.exams} exámenes, ${res.imported.mistakes} errores.`);
+                setMsg(
+                  `Restaurado: ${plural(res.imported.study_sessions, "sesión", "sesiones")}, ${plural(res.imported.exams, "examen", "exámenes")} y ${plural(res.imported.mistakes, "pregunta", "preguntas")}.`,
+                );
                 bump();
               } catch (err) {
                 setMsg(null);

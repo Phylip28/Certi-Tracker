@@ -2,6 +2,7 @@ import { useState } from "react";
 import { api, type Kind, type StudySession } from "../api";
 import { DomainSelect, ErrorBox, KindBadge, KindSelect, ToolSelect, useNames } from "../components/common";
 import { TimerPanel } from "../components/TimerPanel";
+import { useConfirm, useDirty, useDiscardGuard } from "../components/ConfirmDialog";
 import { fmtDate, fmtMinutes, localDateTimeInput } from "../format";
 import { useAction, useLoad, useStore } from "../store";
 
@@ -15,6 +16,8 @@ function ManualForm({ onDone }: { onDone: () => void }) {
   const [toolId, setToolId] = useState<number | null>(null);
   const [domainId, setDomainId] = useState<number | null>(null);
   const [kind, setKind] = useState<Kind | "">("");
+  const discard = useDiscardGuard();
+  const dirty = useDirty({ startedAt, minutes, topic, notes, toolId, domainId, kind });
 
   async function save() {
     const start = new Date(startedAt);
@@ -80,7 +83,7 @@ function ManualForm({ onDone }: { onDone: () => void }) {
       <ErrorBox error={error} />
       <div className="row">
         <button className="primary" onClick={save} disabled={busy || !(minutes > 0)}>{busy ? "Guardando…" : "Guardar sesión"}</button>
-        <button onClick={onDone}>Cancelar</button>
+        <button onClick={() => discard(dirty, onDone)}>Cancelar</button>
       </div>
     </div>
   );
@@ -95,6 +98,8 @@ function EditRow({ s, onClose }: { s: StudySession; onClose: () => void }) {
   const [notes, setNotes] = useState(s.notes);
   const [toolId, setToolId] = useState(s.tool_id);
   const [domainId, setDomainId] = useState(s.domain_id);
+  const discard = useDiscardGuard();
+  const dirty = useDirty({ kind, minutes, topic, notes, toolId, domainId });
 
   async function save() {
     await run(async () => {
@@ -131,7 +136,7 @@ function EditRow({ s, onClose }: { s: StudySession; onClose: () => void }) {
           <ErrorBox error={error} />
           <div className="row">
             <button className="primary" onClick={save} disabled={busy}>{busy ? "Guardando…" : "Guardar cambios"}</button>
-            <button onClick={onClose}>Cancelar</button>
+            <button onClick={() => discard(dirty, onClose)}>Cancelar</button>
           </div>
         </div>
       </td>
@@ -142,6 +147,7 @@ function EditRow({ s, onClose }: { s: StudySession; onClose: () => void }) {
 export function Sessions() {
   const { bump, notify } = useStore();
   const del = useAction();
+  const confirm = useConfirm();
   const names = useNames();
   const { data: sessions, error } = useLoad(() => api.sessions({ limit: 300 }));
   const [manual, setManual] = useState(false);
@@ -218,9 +224,20 @@ export function Sessions() {
                         <button
                           className="ghost danger"
                           onClick={async () => {
-                            if (!confirm(`¿Borrar la sesión de ${fmtMinutes(s.elapsed_seconds / 60)}${s.topic ? ` sobre «${s.topic}»` : ""}?`)) return;
-                            const ok = await del.run(() => api.deleteSession(s.id));
-                            if (ok) {
+                            const ok = await confirm({
+                              title: "¿Borrar esta sesión?",
+                              body: (
+                                <p>
+                                  <strong>{fmtMinutes(s.elapsed_seconds / 60)}</strong>
+                                  {s.topic ? <> de «{s.topic}»</> : null}, del {fmtDate(new Date(s.started_at).toLocaleDateString("en-CA"))}.
+                                  Se restan de tus horas y de la racha.
+                                </p>
+                              ),
+                              confirmLabel: "Borrar sesión",
+                              danger: true,
+                            });
+                            if (!ok) return;
+                            if (await del.run(() => api.deleteSession(s.id))) {
                               bump();
                               notify("Sesión borrada");
                             }

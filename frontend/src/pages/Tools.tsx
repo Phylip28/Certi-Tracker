@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { api, type Kind, type Tool, type ToolInput } from "../api";
 import { ErrorBox, KindBadge, KindSelect } from "../components/common";
 import { fileToSquareDataUrl, ToolImage } from "../components/ToolImage";
+import { useConfirm, useDirty, useDiscardGuard } from "../components/ConfirmDialog";
 import { daysLabel, fmtDate, fmtMinutes, todayISO } from "../format";
 import { useAction, useStore } from "../store";
 
@@ -22,6 +23,8 @@ function ToolForm({ initial, onDone }: { initial?: Tool; onDone: () => void }) {
   const [t, setT] = useState<ToolInput>(initial ? { ...initial } : EMPTY);
   const fileRef = useRef<HTMLInputElement>(null);
   const set = (patch: Partial<ToolInput>) => setT((x) => ({ ...x, ...patch }));
+  const discard = useDiscardGuard();
+  const dirty = useDirty(t);
 
   async function save() {
     await run(async () => {
@@ -87,7 +90,7 @@ function ToolForm({ initial, onDone }: { initial?: Tool; onDone: () => void }) {
       <ErrorBox error={error} />
       <div className="row">
         <button className="primary" disabled={!t.name.trim() || busy} onClick={save}>{busy ? "Guardando…" : "Guardar"}</button>
-        <button className="ghost" onClick={onDone}>Cancelar</button>
+        <button className="ghost" onClick={() => discard(dirty, onDone)}>Cancelar</button>
       </div>
     </div>
   );
@@ -102,6 +105,7 @@ function daysUntil(iso: string): number {
 export function Tools() {
   const { tools, bump, notify } = useStore();
   const del = useAction();
+  const confirm = useConfirm();
   const [form, setForm] = useState<"new" | Tool | null>(null);
 
   return (
@@ -130,7 +134,18 @@ export function Tools() {
                   className="ghost danger small"
                   aria-label={`Borrar ${t.name}`}
                   onClick={async () => {
-                    if (!confirm(`¿Borrar «${t.name}»? Las sesiones que la usaban se conservan.`)) return;
+                    const ok = await confirm({
+                      title: `¿Borrar «${t.name}»?`,
+                      body: (
+                        <p>
+                          Las sesiones que la usaban ({fmtMinutes(t.minutes)}) se conservan, pero quedan sin herramienta. Si solo
+                          ya no la usas, puedes marcarla como inactiva.
+                        </p>
+                      ),
+                      confirmLabel: "Borrar herramienta",
+                      danger: true,
+                    });
+                    if (!ok) return;
                     if (await del.run(() => api.deleteTool(t.id))) {
                       if (form !== "new" && form?.id === t.id) setForm(null);
                       bump();

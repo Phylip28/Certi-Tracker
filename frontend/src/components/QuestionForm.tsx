@@ -2,6 +2,7 @@ import { useState } from "react";
 import { api, STATUS_LABEL, type Mistake, type MistakeInput, type QuestionStatus } from "../api";
 import { useAction, useStore } from "../store";
 import { DomainSelect, ErrorBox, ToolSelect } from "./common";
+import { useDirty, useDiscardGuard } from "./ConfirmDialog";
 
 const EMPTY: MistakeInput = {
   status: "fallada",
@@ -50,6 +51,11 @@ export function QuestionForm({
   const [m, setM] = useState<MistakeInput>(initial ? { ...initial } : { ...EMPTY, exam_id: examId ?? null });
   const [saved, setSaved] = useState(0);
   const set = (patch: Partial<MistakeInput>) => setM((x) => ({ ...x, ...patch }));
+  const discard = useDiscardGuard();
+  // Al editar: cualquier cambio. Al anotar: si hay algo escrito (tras «Guardar y anotar otra»
+  // el formulario queda vacío otra vez y se puede cerrar sin preguntar).
+  const editedDirty = useDirty(m);
+  const dirty = initial ? editedDirty : [m.question, m.my_answer, m.correct_answer, m.pattern, m.service].some((x) => x.trim());
   const linked = m.exam_id != null;
 
   async function save(another: boolean) {
@@ -148,7 +154,7 @@ export function QuestionForm({
             Guardar y anotar otra
           </button>
         )}
-        <button className="ghost" onClick={onDone}>Cerrar</button>
+        <button className="ghost" onClick={() => discard(dirty, onDone)}>Cerrar</button>
       </div>
     </div>
   );

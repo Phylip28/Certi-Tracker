@@ -9,6 +9,7 @@ import { Mistakes } from "./pages/Mistakes";
 import { Sessions } from "./pages/Sessions";
 import { Settings } from "./pages/Settings";
 import { Tools } from "./pages/Tools";
+import { ConfirmProvider } from "./components/ConfirmDialog";
 import { StoreProvider, useElapsed, useLoad, useStore } from "./store";
 import { useTheme } from "./theme";
 import "@fontsource-variable/bricolage-grotesque/opsz.css";
@@ -150,7 +151,9 @@ createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <BrowserRouter>
       <StoreProvider>
-        <Shell />
+        <ConfirmProvider>
+          <Shell />
+        </ConfirmProvider>
       </StoreProvider>
     </BrowserRouter>
   </StrictMode>,

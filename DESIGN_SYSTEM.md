@@ -106,6 +106,13 @@ El bloque de marca del inicio no es una cifra suelta: muestra la preparación so
 - **Aviso breve** (`.toast`) al guardar o borrar, con el mismo verbo del botón.
 - **Errores en español** y con qué corregir ("Minutos: el máximo es 1.440."). Si se cae la
   conexión sale un solo aviso con **Reintentar**, y las listas no dicen "no hay datos".
+- **Confirmaciones en un modal propio** (`useConfirm`, sobre `<dialog>`), nunca `window.confirm`.
+  El título es la pregunta («¿Borrar esta sesión?»), el cuerpo dice qué se pierde y qué se
+  conserva, y el botón repite el verbo («Borrar sesión»). En las destructivas el botón es rojo
+  (`button.destructive`) y el foco empieza en «Cancelar». Esc o un clic fuera cancelan, y el foco
+  vuelve al botón que lo abrió. En móvil sale desde abajo con botones a lo ancho.
+- **Formularios que no se pierden**: «Cancelar» o «Cerrar» con cambios sin guardar piden descartar
+  (`useDiscardGuard`); sin cambios, cierran de una.
 - **Repaso con teclado**: <kbd>Espacio</kbd> muestra la respuesta, <kbd>1</kbd> no la sabía,
   <kbd>2</kbd> la sabía.
 - Con `prefers-reduced-motion` se apagan las animaciones.
@@ -121,6 +128,7 @@ El bloque de marca del inicio no es una cifra suelta: muestra la preparación so
 | `.progress` | Barras de avance |
 | `.readiness` | Pista de preparación con la línea de aprobación |
 | `.toast` | Confirmación breve tras una acción |
+| `.modal` / `button.destructive` | Modal de confirmación / acción destructiva con relleno rojo |
 
 ## Modo claro y oscuro
 

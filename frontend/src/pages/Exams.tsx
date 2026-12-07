@@ -5,6 +5,7 @@ import { ErrorBox, ToolSelect, useNames } from "../components/common";
 import { DomainBreakdown, type BreakdownRow } from "../components/DomainBreakdown";
 import { QuestionForm } from "../components/QuestionForm";
 import { QuestionList } from "../components/QuestionList";
+import { useConfirm, useDirty, useDiscardGuard } from "../components/ConfirmDialog";
 import { ScoreTrend } from "../components/ScoreTrend";
 import { fmtDate, fmtMinutes, fmtNum, fmtPct, todayISO } from "../format";
 import { useAction, useLoad, useStore } from "../store";
@@ -36,6 +37,13 @@ function ExamForm({ initial, onDone }: { initial?: Exam; onDone: (saved?: Exam) 
     if (rows === null && domains.length) setRows(domains.map((d) => ({ domain_id: d.id, correct: "", total: "" })));
   }, [rows, domains]);
   const set = (patch: Partial<typeof f>) => setF((x) => ({ ...x, ...patch }));
+  const discard = useDiscardGuard();
+  // En el desglose solo cuentan las filas con números (las vacías aparecen al cargar los dominios).
+  const filled = (rs: BreakdownRow[]) => JSON.stringify(rs.filter((r) => r.correct !== "" || r.total !== ""));
+  const [pristineRows] = useState(() =>
+    filled((initial?.results ?? []).map((r) => ({ domain_id: r.domain_id, correct: String(r.correct), total: String(r.total) }))),
+  );
+  const dirty = useDirty(f) || filled(rows ?? []) !== pristineRows;
 
   async function save() {
     const body: ExamInput = {
@@ -95,7 +103,7 @@ function ExamForm({ initial, onDone }: { initial?: Exam; onDone: (saved?: Exam) 
         <button className="primary" onClick={save} disabled={!valid || busy}>
           {busy ? "Guardando…" : initial ? "Guardar cambios" : "Guardar y anotar preguntas"}
         </button>
-        <button className="ghost" onClick={() => onDone()}>Cancelar</button>
+        <button className="ghost" onClick={() => discard(dirty, () => onDone())}>Cancelar</button>
       </div>
     </div>
   );
@@ -129,6 +137,7 @@ function ExamQuestions({ exam }: { exam: Exam }) {
 export function Exams() {
   const { bump, notify } = useStore();
   const del = useAction();
+  const confirm = useConfirm();
   const names = useNames();
   const { data: conf } = useLoad(api.confidence);
   const { data: exams, error } = useLoad(api.exams);
@@ -242,9 +251,25 @@ export function Exams() {
                       className="ghost danger"
                       onClick={async () => {
                         const n = e.wrong_logged + e.unsure_logged;
-                        if (!confirm(`¿Borrar el registro de ${sourceName(e)}?`)) return;
-                        const alsoQuestions = n > 0 && confirm(`¿Borrar también sus ${n} preguntas anotadas? (Cancelar = conservarlas en Errores)`);
-                        if (await del.run(() => api.deleteExam(e.id, alsoQuestions))) {
+                        // Antes eran dos ventanas seguidas, y en la segunda «Cancelar» significaba
+                        // «conservar las preguntas». Ahora es una sola decisión, con la casilla a la vista.
+                        const res = await confirm({
+                          title: "¿Borrar este examen?",
+                          body: (
+                            <p>
+                              <strong>{sourceName(e)}</strong>, del {fmtDate(e.taken_on, { day: "numeric", month: "long" })}, con{" "}
+                              {fmtNum(e.score_pct, 0)} %. Deja de contar para el puntaje reciente y la preparación.
+                            </p>
+                          ),
+                          checkbox:
+                            n > 0
+                              ? { label: `${n === 1 ? "Borrar también su pregunta anotada" : `Borrar también sus ${n} preguntas anotadas`} (si no, se quedan en Errores)` }
+                              : undefined,
+                          confirmLabel: "Borrar examen",
+                          danger: true,
+                        });
+                        if (!res) return;
+                        if (await del.run(() => api.deleteExam(e.id, res.checked))) {
                           if (open === e.id) setOpen(null);
                           bump();
                           notify("Examen borrado");

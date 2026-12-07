@@ -179,3 +179,98 @@ def test_sin_conexion_un_solo_aviso_y_reintento(page: Page):
     page.unroute("**/api/**")
     page.get_by_role("button", name="Reintentar").click()
     expect(page.get_by_role("alert")).to_have_count(0)
+
+
+# --- Modales de confirmación -------------------------------------------------------
+
+
+def _session(day: str) -> dict:
+    return {
+        "id": 1, "started_at": f"{day}T13:00:00+00:00", "ended_at": f"{day}T14:00:00+00:00", "paused_at": None,
+        "paused_seconds": 0, "kind": "teoria", "topic": "VPC", "notes": "", "tool_id": None, "domain_id": None,
+    }
+
+
+def test_borrar_sesion_pide_confirmacion_en_modal(page: Page, api, reset):
+    reset(study_sessions=[_session(today())])
+    goto(page, "/sesiones")
+    borrar = page.get_by_role("button", name="Borrar", exact=True)
+
+    # Esc cancela y el foco vuelve al botón que abrió el modal.
+    borrar.click()
+    modal = page.get_by_role("dialog", name="¿Borrar esta sesión?")
+    expect(modal).to_be_visible()
+    expect(modal).to_contain_text("1 h de «VPC»")
+    expect(modal.get_by_role("button", name="Cancelar")).to_be_focused()  # destructiva: empieza en Cancelar
+    page.keyboard.press("Escape")
+    expect(modal).to_have_count(0)
+    expect(borrar).to_be_focused()
+    assert len(api.get("/sessions")) == 1
+
+    # Clic fuera de la caja también cancela.
+    borrar.click()
+    page.mouse.click(5, 5)
+    expect(modal).to_have_count(0)
+    assert len(api.get("/sessions")) == 1
+
+    borrar.click()
+    modal.get_by_role("button", name="Borrar sesión").click()
+    expect(page.locator(".toast")).to_contain_text("Sesión borrada")
+    assert api.get("/sessions") == []
+
+
+def test_borrar_examen_con_casilla_para_sus_preguntas(page: Page, api, reset):
+    exam = {"id": 1, "taken_on": today(), "tool_id": None, "name": "Set 1", "questions_total": 65,
+            "duration_minutes": 120, "score_pct": 70.0, "is_retake": False, "notes": ""}
+    q = dict(_due_mistake(), exam_id=1)
+    reset(exams=[exam], mistakes=[q])
+    goto(page, "/examenes")
+    page.locator(".exam-row").get_by_role("button", name="Borrar").click()
+    modal = page.get_by_role("dialog", name="¿Borrar este examen?")
+    casilla = modal.get_by_label(re.compile("Borrar también su pregunta anotada"))
+    expect(casilla).not_to_be_checked()  # por defecto se conservan
+    modal.get_by_role("button", name="Borrar examen").click()
+    expect(page.locator(".toast")).to_contain_text("Examen borrado")
+    assert api.get("/exams") == []
+    assert len(api.get("/mistakes")) == 1, "sin marcar la casilla, la pregunta se queda en Errores"
+
+
+def test_cancelar_formulario_con_cambios_pide_descartar(page: Page):
+    goto(page, "/errores")
+    # Vacío: se cierra sin preguntar.
+    page.get_by_role("button", name="+ Anotar pregunta").click()
+    page.get_by_role("button", name="Cerrar").click()
+    expect(page.get_by_role("textbox", name="Pregunta", exact=True)).to_have_count(0)
+
+    page.get_by_role("button", name="+ Anotar pregunta").click()
+    page.get_by_label("Pregunta", exact=True).fill("Diferencia entre SG y NACL")
+    page.get_by_role("button", name="Cerrar").click()
+    modal = page.get_by_role("dialog", name="¿Descartar lo que escribiste?")
+    modal.get_by_role("button", name="Seguir editando").click()
+    # get_by_role y no get_by_label: con texto adentro, el <label> que envuelve al textarea
+    # incluye ese texto y la búsqueda exacta deja de coincidir.
+    expect(page.get_by_role("textbox", name="Pregunta", exact=True)).to_have_value("Diferencia entre SG y NACL")
+
+    page.get_by_role("button", name="Cerrar").click()
+    modal.get_by_role("button", name="Descartar cambios").click()
+    expect(page.get_by_role("textbox", name="Pregunta", exact=True)).to_have_count(0)
+
+
+def test_restaurar_muestra_que_trae_el_respaldo(page: Page, api, reset, tmp_path):
+    import json
+
+    backup = reset(study_sessions=[_session(today())])
+    f = tmp_path / "respaldo.json"
+    f.write_text(json.dumps(backup))
+    reset()  # ahora no hay sesiones; el archivo trae una
+    goto(page, "/ajustes")
+    page.locator("input[type=file]").set_input_files(str(f))
+    modal = page.get_by_role("dialog", name="¿Reemplazar todos tus datos?")
+    expect(modal).to_contain_text("1 sesión, 0 exámenes y 0 preguntas")
+    modal.get_by_role("button", name="Cancelar").click()
+    assert api.get("/sessions") == [], "cancelar no restaura nada"
+
+    page.locator("input[type=file]").set_input_files(str(f))
+    modal.get_by_role("button", name="Reemplazar datos").click()
+    expect(page.locator(".note")).to_contain_text("Restaurado: 1 sesión")
+    assert len(api.get("/sessions")) == 1

@@ -1,5 +1,5 @@
 import type { Confidence } from "../api";
-import { fmtPct } from "../format";
+import { fmtPct, fmtTrend } from "../format";
 
 export function TargetBadge({ value, target }: { value: number | null; target: number }) {
   if (value == null) return <span className="badge">Sin datos</span>;
@@ -23,7 +23,7 @@ export function ConfidenceBars({ conf, showHistoric = true }: { conf: Confidence
               {d.trend != null && (
                 <>
                   {" · "}
-                  {d.trend >= 0 ? "▲" : "▼"} {Math.abs(Math.round(d.trend * 100))} pts
+                  {fmtTrend(d.trend)}
                 </>
               )}
             </div>

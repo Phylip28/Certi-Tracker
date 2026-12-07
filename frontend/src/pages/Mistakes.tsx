@@ -1,46 +1,70 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { api, type Mistake, type QuestionStatus } from "../api";
 import { ErrorBox, useNames } from "../components/common";
 import { fmtDate } from "../format";
 import { QuestionForm } from "../components/QuestionForm";
 import { Boxes, QuestionList, StatusIcon } from "../components/QuestionList";
-import { useLoad, useStore } from "../store";
+import { useAction, useLoad, useStore } from "../store";
 
 function Review({ onClose }: { onClose: () => void }) {
   const { bump } = useStore();
   const names = useNames();
   const { data: due } = useLoad(() => api.mistakes({ due: true }));
+  const { busy, error, run } = useAction();
   const [shown, setShown] = useState(false);
   const [done, setDone] = useState(0);
-
-  if (!due) return null;
-  const card = due[0];
+  const card = due?.[0];
 
   async function answer(correct: boolean) {
-    await api.reviewMistake(card.id, correct);
-    setShown(false);
-    setDone((n) => n + 1);
-    bump();
+    if (!card) return;
+    await run(async () => {
+      await api.reviewMistake(card.id, correct);
+      setShown(false);
+      setDone((n) => n + 1);
+      bump();
+    });
   }
+
+  // Atajos: Espacio muestra la respuesta; 1 = no la sabía, 2 = la sabía.
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      const t = e.target as HTMLElement;
+      if (!card || busy || e.metaKey || e.ctrlKey || e.altKey || t.closest("input, textarea, select, [contenteditable]")) return;
+      if (!shown && (e.key === " " || e.key === "Enter") && t.tagName !== "BUTTON") {
+        e.preventDefault();
+        setShown(true);
+      } else if (shown && (e.key === "1" || e.key === "2")) {
+        e.preventDefault();
+        answer(e.key === "2");
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  if (!due) return null;
 
   return (
     <div className="card stack">
       <div className="card-head">
         <h2>Repaso de hoy</h2>
         <span className="row small muted">
-          {due.length} pendiente{due.length === 1 ? "" : "s"}
+          {due.length} {due.length === 1 ? "pendiente" : "pendientes"}
           {done > 0 && ` · ${done} hecha${done === 1 ? "" : "s"}`}
           <button className="ghost" onClick={onClose}>Cerrar</button>
         </span>
       </div>
       {!card ? (
-        <div className="empty">¡Listo por hoy! Las preguntas nuevas salen al día siguiente de anotarlas.</div>
+        <div className="empty">
+          {done > 0 ? `Repasaste ${done} ${done === 1 ? "pregunta" : "preguntas"}. ` : ""}No queda nada por hoy. Las preguntas
+          nuevas salen al día siguiente de anotarlas.
+        </div>
       ) : (
         <div className="flash">
           <div className="row spread small muted" style={{ marginBottom: 10 }}>
             <span className="row" style={{ gap: 8 }}>
               <StatusIcon status={card.status} />
-              {names.domainCode(card.domain_id)}
+              {card.domain_id != null && names.domainCode(card.domain_id)}
               {card.service && <span className="badge">{card.service}</span>}
             </span>
             <Boxes box={card.box} />
@@ -54,15 +78,25 @@ function Review({ onClose }: { onClose: () => void }) {
                 {card.pattern && <div className="small" style={{ marginTop: 6 }}>{card.pattern}</div>}
               </div>
               <div className="row" style={{ marginTop: 16 }}>
-                <button onClick={() => answer(false)}>✗ No la sabía</button>
-                <button className="primary" onClick={() => answer(true)}>✓ La sabía</button>
+                <button disabled={busy} onClick={() => answer(false)}>✗ No la sabía</button>
+                <button className="primary" disabled={busy} onClick={() => answer(true)} autoFocus>✓ La sabía</button>
+              </div>
+              <ErrorBox error={error} />
+              <div className="keys" aria-hidden>
+                <span><kbd>1</kbd> No la sabía: vuelve a la caja 1</span>
+                <span><kbd>2</kbd> La sabía: sube de caja</span>
               </div>
             </>
           ) : (
-            <div className="row" style={{ marginTop: 16 }}>
-              <span className="small muted">Piensa la respuesta antes de mirar.</span>
-              <button className="primary" onClick={() => setShown(true)}>Mostrar respuesta</button>
-            </div>
+            <>
+              <div className="row" style={{ marginTop: 16 }}>
+                <button className="primary" onClick={() => setShown(true)} autoFocus>Mostrar respuesta</button>
+                <span className="small muted">Piensa la respuesta antes de mirar.</span>
+              </div>
+              <div className="keys" aria-hidden>
+                <span><kbd>Espacio</kbd> Mostrar respuesta</span>
+              </div>
+            </>
           )}
         </div>
       )}
@@ -148,7 +182,7 @@ export function Mistakes() {
           <div className="row" style={{ gap: 6, marginTop: 8 }}>
             {services.length === 0 && <span className="small muted">Aparecen cuando anotas el servicio de cada pregunta.</span>}
             {services.map(([s, n]) => (
-              <button key={s} className={`chip ${service === s ? "on" : ""}`} onClick={() => setService(service === s ? null : s)}>
+              <button key={s} className={`chip ${service === s ? "on" : ""}`} aria-pressed={service === s} onClick={() => setService(service === s ? null : s)}>
                 {s} <span className="n">{n}</span>
               </button>
             ))}
@@ -158,8 +192,15 @@ export function Mistakes() {
 
       <div className="card">
         <div className="row" style={{ marginBottom: 12, gap: 8 }}>
-          <input style={{ flex: 2, minWidth: 180 }} placeholder="Buscar…" value={q} onChange={(e) => setQ(e.target.value)} />
-          <select style={{ flex: 1, minWidth: 160 }} value={examId ?? ""} onChange={(e) => setExamId(e.target.value ? Number(e.target.value) : null)}>
+          <input
+            type="search"
+            aria-label="Buscar en preguntas, respuestas, patrones y servicios"
+            style={{ flex: 2, minWidth: 180 }}
+            placeholder="Buscar en preguntas, respuestas o servicios"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
+          <select aria-label="Filtrar por examen" style={{ flex: 1, minWidth: 160 }} value={examId ?? ""} onChange={(e) => setExamId(e.target.value ? Number(e.target.value) : null)}>
             <option value="">Todas las fuentes</option>
             {examsWith.map((e) => (
               <option key={e.id} value={e.id}>
@@ -171,7 +212,7 @@ export function Mistakes() {
         </div>
         <div className="row" style={{ gap: 6, marginBottom: 8 }}>
           {(["fallada", "dudosa"] as QuestionStatus[]).map((s) => (
-            <button key={s} className={`chip ${status === s ? "on" : ""}`} onClick={() => setStatus(status === s ? null : s)}>
+            <button key={s} className={`chip ${status === s ? "on" : ""}`} aria-pressed={status === s} onClick={() => setStatus(status === s ? null : s)}>
               {s === "fallada" ? "✗ Falladas" : "? Dudosas"} <span className="n">{s === "fallada" ? wrong : unsure}</span>
             </button>
           ))}
@@ -179,7 +220,7 @@ export function Mistakes() {
           {byDomain.map(([id, n]) => {
             const d = cert?.domains.find((x) => String(x.id) === id);
             return (
-              <button key={id} className={`chip ${domain === Number(id) ? "on" : ""}`} title={d?.name} onClick={() => setDomain(domain === Number(id) ? null : Number(id))}>
+              <button key={id} className={`chip ${domain === Number(id) ? "on" : ""}`} aria-pressed={domain === Number(id)} title={d?.name} onClick={() => setDomain(domain === Number(id) ? null : Number(id))}>
                 {d?.code} <span className="n">{n}</span>
               </button>
             );
@@ -192,7 +233,9 @@ export function Mistakes() {
           <span className="small muted" style={{ marginLeft: "auto" }}>{filtered.length} de {items.length}</span>
         </div>
         <ErrorBox error={error} />
-        {filtered.length === 0 ? (
+        {all == null ? (
+          !error && <div className="empty">Cargando…</div>
+        ) : filtered.length === 0 ? (
           <div className="empty">{items.length ? "Nada coincide con los filtros." : "Aún no anotas preguntas. Hazlo desde Exámenes o con «+ Anotar pregunta»."}</div>
         ) : (
           <QuestionList items={filtered} exams={exams ?? []} />

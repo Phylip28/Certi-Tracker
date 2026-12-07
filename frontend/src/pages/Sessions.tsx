@@ -3,10 +3,11 @@ import { api, type Kind, type StudySession } from "../api";
 import { DomainSelect, ErrorBox, KindBadge, KindSelect, ToolSelect, useNames } from "../components/common";
 import { TimerPanel } from "../components/TimerPanel";
 import { fmtDate, fmtMinutes, localDateTimeInput } from "../format";
-import { useLoad, useStore } from "../store";
+import { useAction, useLoad, useStore } from "../store";
 
 function ManualForm({ onDone }: { onDone: () => void }) {
-  const { bump } = useStore();
+  const { bump, notify } = useStore();
+  const { busy, error, setError, run } = useAction();
   const [startedAt, setStartedAt] = useState(localDateTimeInput(new Date(Date.now() - 60 * 60 * 1000)));
   const [minutes, setMinutes] = useState(60);
   const [topic, setTopic] = useState("");
@@ -14,12 +15,20 @@ function ManualForm({ onDone }: { onDone: () => void }) {
   const [toolId, setToolId] = useState<number | null>(null);
   const [domainId, setDomainId] = useState<number | null>(null);
   const [kind, setKind] = useState<Kind | "">("");
-  const [error, setError] = useState<string | null>(null);
 
   async function save() {
-    try {
+    const start = new Date(startedAt);
+    if (!startedAt || Number.isNaN(start.getTime())) {
+      setError("Escribe la fecha y la hora en que empezaste.");
+      return;
+    }
+    if (start.getTime() > Date.now()) {
+      setError("El inicio no puede ser una hora que todavía no llega.");
+      return;
+    }
+    await run(async () => {
       await api.createSession({
-        started_at: new Date(startedAt).toISOString(),
+        started_at: start.toISOString(),
         minutes,
         topic,
         notes,
@@ -28,10 +37,9 @@ function ManualForm({ onDone }: { onDone: () => void }) {
         kind: kind || null,
       });
       bump();
+      notify("Sesión guardada");
       onDone();
-    } catch (e) {
-      setError((e as Error).message);
-    }
+    });
   }
 
   return (
@@ -71,7 +79,7 @@ function ManualForm({ onDone }: { onDone: () => void }) {
       </label>
       <ErrorBox error={error} />
       <div className="row">
-        <button className="primary" onClick={save} disabled={minutes <= 0}>Guardar</button>
+        <button className="primary" onClick={save} disabled={busy || !(minutes > 0)}>{busy ? "Guardando…" : "Guardar sesión"}</button>
         <button onClick={onDone}>Cancelar</button>
       </div>
     </div>
@@ -79,17 +87,17 @@ function ManualForm({ onDone }: { onDone: () => void }) {
 }
 
 function EditRow({ s, onClose }: { s: StudySession; onClose: () => void }) {
-  const { bump } = useStore();
+  const { bump, notify } = useStore();
+  const { busy, error, run } = useAction();
   const [kind, setKind] = useState<Kind | "">(s.kind);
   const [minutes, setMinutes] = useState(Math.round(s.elapsed_seconds / 60));
   const [topic, setTopic] = useState(s.topic);
   const [notes, setNotes] = useState(s.notes);
   const [toolId, setToolId] = useState(s.tool_id);
   const [domainId, setDomainId] = useState(s.domain_id);
-  const [error, setError] = useState<string | null>(null);
 
   async function save() {
-    try {
+    await run(async () => {
       await api.updateSession(s.id, {
         kind: (kind || s.kind) as Kind,
         topic,
@@ -99,10 +107,9 @@ function EditRow({ s, onClose }: { s: StudySession; onClose: () => void }) {
         ...(s.is_running ? {} : { minutes }),
       });
       bump();
+      notify("Cambios guardados");
       onClose();
-    } catch (e) {
-      setError((e as Error).message);
-    }
+    });
   }
 
   return (
@@ -123,7 +130,7 @@ function EditRow({ s, onClose }: { s: StudySession; onClose: () => void }) {
           </div>
           <ErrorBox error={error} />
           <div className="row">
-            <button className="primary" onClick={save}>Guardar cambios</button>
+            <button className="primary" onClick={save} disabled={busy}>{busy ? "Guardando…" : "Guardar cambios"}</button>
             <button onClick={onClose}>Cancelar</button>
           </div>
         </div>
@@ -133,7 +140,8 @@ function EditRow({ s, onClose }: { s: StudySession; onClose: () => void }) {
 }
 
 export function Sessions() {
-  const { bump } = useStore();
+  const { bump, notify } = useStore();
+  const del = useAction();
   const names = useNames();
   const { data: sessions, error } = useLoad(() => api.sessions({ limit: 300 }));
   const [manual, setManual] = useState(false);
@@ -157,11 +165,13 @@ export function Sessions() {
       <div className="card">
         <div className="card-head">
           <h2>Historial</h2>
-          <span className="small muted">{done.length} sesiones</span>
+          <span className="small muted">{done.length} {done.length === 1 ? "sesión" : "sesiones"}</span>
         </div>
-        <ErrorBox error={error} />
-        {done.length === 0 ? (
-          <div className="empty">Todavía no hay sesiones terminadas.</div>
+        <ErrorBox error={error ?? del.error} />
+        {sessions == null ? (
+          !error && <div className="empty">Cargando…</div>
+        ) : done.length === 0 ? (
+          <div className="empty">Aún no hay sesiones. Inicia el temporizador arriba o registra una que ya hiciste.</div>
         ) : (
           <div className="table-wrap">
             <table className="rtable">
@@ -191,9 +201,16 @@ export function Sessions() {
                       <td className="right num rt-inline"><strong>{fmtMinutes(s.elapsed_seconds / 60)}</strong></td>
                       <td className="rt-inline"><KindBadge kind={s.kind} /></td>
                       <td className={s.topic ? "" : "rt-empty"}>{s.topic || <span className="muted">—</span>}</td>
-                      <td className="small">
-                        {names.tool(s.tool_id)}
-                        <span className="muted"> · {names.domainCode(s.domain_id)}</span>
+                      <td className="small" data-label="">
+                        {s.tool_id == null && s.domain_id == null ? (
+                          <span className="muted">—</span>
+                        ) : (
+                          <>
+                            {s.tool_id != null && names.tool(s.tool_id)}
+                            {s.tool_id != null && s.domain_id != null && " · "}
+                            {s.domain_id != null && <span className="muted">{names.domainCode(s.domain_id)}</span>}
+                          </>
+                        )}
                       </td>
                       <td className="small pre" style={{ maxWidth: 280 }} data-label={s.notes ? "Notas" : ""}>{s.notes}</td>
                       <td className="right" style={{ whiteSpace: "nowrap" }}>
@@ -201,9 +218,11 @@ export function Sessions() {
                         <button
                           className="ghost danger"
                           onClick={async () => {
-                            if (confirm("¿Borrar esta sesión?")) {
-                              await api.deleteSession(s.id);
+                            if (!confirm(`¿Borrar la sesión de ${fmtMinutes(s.elapsed_seconds / 60)}${s.topic ? ` sobre «${s.topic}»` : ""}?`)) return;
+                            const ok = await del.run(() => api.deleteSession(s.id));
+                            if (ok) {
                               bump();
+                              notify("Sesión borrada");
                             }
                           }}
                         >

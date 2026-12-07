@@ -77,12 +77,38 @@ no se usan como color de una serie.
 
 ## Forma, tipografía y profundidad
 
-- Tipografía: la del sistema (`--font-sans`). Las cifras que se alinean en columnas usan `.num`
-  (`tabular-nums`).
+- Tipografía: dos familias empaquetadas con la app (sin CDN, funcionan sin internet):
+  - **Bricolage Grotesque** (`--font-display`) para títulos y cifras grandes: la cuenta regresiva,
+    el temporizador, los puntajes. Con eje óptico, se aprieta en tamaños grandes.
+  - **Atkinson Hyperlegible Next** (`--font-sans`) para el texto, los formularios y las preguntas:
+    está diseñada para leerse sin esfuerzo, que es lo que más se hace en la app.
+  - Atkinson dibuja el cero tachado; por eso los dígitos, el `%` y los `:` se toman de Bricolage
+    (cara `"Certi Cifras"` con `unicode-range`, en `tokens.css`).
+  - Escala (`--fs-xs` … `--fs-hero`, base 15 px, razón ~1,25). Las cifras que se alinean en columnas
+    usan `.num` (`tabular-nums`). Las etiquetas van en minúscula, nunca en versalitas.
 - Radios: `--radius-sm` 8 px (inputs, botones), `--radius` 14 px (tarjetas) y `--radius-pill`
   (badges).
 - Sombras: `--shadow-1` en las tarjetas y `--shadow-2` en los elementos flotantes (tooltips).
   En modo oscuro las tarjetas no llevan sombra.
+
+## Inicio: la línea de aprobación
+
+El bloque de marca del inicio no es una cifra suelta: muestra la preparación sobre una pista de
+0 a 100 %, con el puntaje objetivo marcado como una línea vertical. Lo que se lee es cuánto falta
+("faltan 6 puntos"). Es el único elemento llamativo de la app; el resto se mantiene sobrio.
+
+## Interacción
+
+- **Foco visible** en todo lo que se puede tocar (`--focus-ring`). Las tarjetas de herramientas se
+  abren con teclado.
+- **Un clic, una acción**: los botones de guardar quedan inactivos mientras se envía (`useAction`),
+  así un doble clic no duplica un examen.
+- **Aviso breve** (`.toast`) al guardar o borrar, con el mismo verbo del botón.
+- **Errores en español** y con qué corregir ("Minutos: el máximo es 1.440."). Si se cae la
+  conexión sale un solo aviso con **Reintentar**, y las listas no dicen "no hay datos".
+- **Repaso con teclado**: <kbd>Espacio</kbd> muestra la respuesta, <kbd>1</kbd> no la sabía,
+  <kbd>2</kbd> la sabía.
+- Con `prefers-reduced-motion` se apagan las animaciones.
 
 ## Componentes base
 
@@ -93,6 +119,8 @@ no se usan como color de una serie.
 | `.badge` (+ `.good`, `.warn`, `.bad`) | Etiquetas y estados |
 | `.chip` | Filtros que se activan y desactivan |
 | `.progress` | Barras de avance |
+| `.readiness` | Pista de preparación con la línea de aprobación |
+| `.toast` | Confirmación breve tras una acción |
 
 ## Modo claro y oscuro
 

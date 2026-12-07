@@ -109,5 +109,8 @@ export function useNames() {
 }
 
 export function ErrorBox({ error }: { error: string | null }) {
-  return error ? <div className="error">{error}</div> : null;
+  const { error: global } = useStore();
+  // Si es el mismo aviso de conexión que ya sale arriba, no se repite.
+  if (!error || error === global) return null;
+  return <div className="error" role="alert">{error}</div>;
 }

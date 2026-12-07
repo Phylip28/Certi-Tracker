@@ -135,7 +135,7 @@ class DomainResultIn(BaseModel):
     @model_validator(mode="after")
     def _check(self):
         if self.correct > self.total:
-            raise ValueError("correct no puede ser mayor que total")
+            raise ValueError("En un dominio, las correctas no pueden ser más que el total")
         return self
 
 

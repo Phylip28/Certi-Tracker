@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useWidth } from "./useWidth";
 import type { Exam } from "../api";
-import { fmtDate } from "../format";
+import { fmtDate, fmtNum } from "../format";
 
 const H = 200;
 const PAD = { top: 14, right: 16, bottom: 26, left: 36 };
@@ -65,7 +65,7 @@ export function ScoreTrend({ exams, target, sourceName }: { exams: Exam[]; targe
       {h && hover != null && (
         <div className="tooltip" style={{ left: `${(x(hover) / W) * 100}%`, top: `${(y(h.score_pct) / H) * 100}%` }}>
           <div className="t-title">{sourceName(h)}</div>
-          <div className="t-row"><span>Puntaje</span><span className="num">{h.score_pct.toFixed(0)} %</span></div>
+          <div className="t-row"><span>Puntaje</span><span className="num">{fmtNum(h.score_pct, 0)} %</span></div>
           <div className="t-row"><span>Fecha</span><span>{fmtDate(h.taken_on)}</span></div>
           {h.is_retake && <div className="small muted">Repetición: no cuenta</div>}
         </div>

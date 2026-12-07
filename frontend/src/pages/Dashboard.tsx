@@ -3,7 +3,7 @@ import { api, KIND_LABEL, KINDS, type ByKind } from "../api";
 import { DailyChart } from "../components/DailyChart";
 import { ErrorBox, KIND_COLOR } from "../components/common";
 import { TargetBadge } from "../components/ConfidenceBars";
-import { daysLabel, fmtClock, fmtDate, fmtHours, fmtMinutes, fmtPct } from "../format";
+import { daysLabel, fmtClock, fmtDate, fmtHours, fmtMinutes, fmtPct, fmtTrend } from "../format";
 import { useElapsed, useLoad, useStore } from "../store";
 
 function SplitBar({ byKind }: { byKind: ByKind }) {
@@ -37,6 +37,54 @@ function SplitList({ byKind }: { byKind: ByKind }) {
   );
 }
 
+/**
+ * Preparación sobre una pista de 0 a 100 %, con la línea de aprobación (el puntaje objetivo)
+ * marcada. Lo que importa es la distancia que falta hasta esa línea.
+ */
+function ReadinessTrack({ value, target, trend }: { value: number | null; target: number; trend: number | null }) {
+  if (value == null) {
+    return (
+      <div className="readiness">
+        <div className="readiness-track" aria-hidden>
+          <div className="readiness-pass" style={{ left: `${target * 100}%` }} />
+        </div>
+        <div className="readiness-empty">
+          La preparación sale de tus simulacros. <Link to="/examenes">Registra el primero</Link> para ver qué tan
+          cerca estás del {fmtPct(target)}.
+        </div>
+      </div>
+    );
+  }
+  const gap = Math.round((target - value) * 100);
+  return (
+    <div className="readiness">
+      <div className="readiness-head">
+        <span className="value">{fmtPct(value)}</span>
+        <span>de preparación estimada</span>
+        <TargetBadge value={value} target={target} />
+        {trend != null && <span className="small muted">{fmtTrend(trend)} frente al simulacro anterior</span>}
+      </div>
+      <div
+        className="readiness-track"
+        role="meter"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(value * 100)}
+        aria-label={`Preparación estimada ${fmtPct(value)}, meta ${fmtPct(target)}`}
+      >
+        <div className="readiness-fill" style={{ width: `${Math.min(1, value) * 100}%` }} />
+        <div className="readiness-pass" style={{ left: `${target * 100}%` }} />
+      </div>
+      <div className="readiness-scale">
+        {/* La etiqueta crece hacia el lado con más espacio, para no salirse de la pista. */}
+        <span className="pass-label" style={target > 0.5 ? { right: `${(1 - target) * 100}%` } : { left: `${target * 100}%` }}>
+          Meta {fmtPct(target)} · {gap > 0 ? `${gap === 1 ? "falta 1 punto" : `faltan ${gap} puntos`}` : "superada"}
+        </span>
+      </div>
+    </div>
+  );
+}
+
 export function Dashboard() {
   const { data: d, error } = useLoad(api.dashboard);
   const { active } = useStore();
@@ -54,34 +102,22 @@ export function Dashboard() {
     <div className="stack" style={{ gap: 16 }}>
       <div className="card hero brand-card">
         <div>
-          <div className="stat-label">Meta</div>
-          <div className="goal">{c.code} · {c.name}</div>
-          <div className="row" style={{ marginTop: 10 }}>
-            <span className="muted">Preparación estimada:</span>
-            <strong className="num" style={{ fontSize: "1.2rem" }}>{fmtPct(d.readiness)}</strong>
-            <TargetBadge value={d.readiness} target={c.target} />
-            {d.readiness_trend != null && (
-              <span className="small muted">
-                {d.readiness_trend >= 0 ? "▲" : "▼"} {Math.abs(Math.round(d.readiness_trend * 100))} pts vs. el anterior
-              </span>
-            )}
-          </div>
-          {d.readiness == null && (
-            <div className="small muted" style={{ marginTop: 4 }}>
-              Registra un simulacro en <Link to="/examenes">Exámenes</Link> para calcularla.
-            </div>
-          )}
+          <h1 className="goal">{c.code}</h1>
+          <div className="goal-name">{c.name}</div>
         </div>
         <div className="countdown">
           {c.days_to_exam != null ? (
             <>
-              <div className="big num">{c.days_to_exam}</div>
-              <div className="muted">días para el examen · {fmtDate(c.exam_date!)}</div>
+              <div className="big">{c.days_to_exam}</div>
+              <div className="big-sub">
+                {c.days_to_exam === 1 ? "día" : "días"} para el examen · {fmtDate(c.exam_date!)}
+              </div>
             </>
           ) : (
-            <Link to="/ajustes">Define la fecha del examen →</Link>
+            <Link to="/ajustes">Define la fecha del examen</Link>
           )}
         </div>
+        <ReadinessTrack value={d.readiness} target={c.target} trend={d.readiness_trend} />
       </div>
 
       {active && (
@@ -151,7 +187,7 @@ export function Dashboard() {
                 <div key={x.code + x.name}>
                   <div className="small" style={{ display: "flex", gap: 8 }}>
                     <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={x.name}>
-                      {x.code} · {x.name}
+                      {x.code === "—" ? x.name : `${x.code} · ${x.name}`}
                     </span>
                     <span className="num" style={{ whiteSpace: "nowrap" }}>{fmtMinutes(x.minutes)}</span>
                   </div>
@@ -171,7 +207,7 @@ export function Dashboard() {
             {d.reviews_due === 1 ? "tarjeta pendiente" : "tarjetas pendientes"} · {d.mistakes_total} falladas · {d.unsure_total} dudosas
           </div>
           <div style={{ marginTop: 14 }}>
-            <Link to="/errores">{d.reviews_due ? "Repasar ahora →" : "Ver errores →"}</Link>
+            <Link to="/errores">{d.reviews_due ? "Repasar ahora" : "Ver errores"}</Link>
           </div>
         </div>
 

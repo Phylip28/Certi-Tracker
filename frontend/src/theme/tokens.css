@@ -7,6 +7,17 @@
  * nunca la rampa directamente. Para cambiar la identidad se toca este archivo.
  */
 
+/* Cifras: Atkinson dibuja el cero tachado, que en un tablero lleno de números
+   se lee como "Ø". Esta cara toma solo los dígitos, el % y los dos puntos
+   de Bricolage Grotesque; el resto del texto sigue en Atkinson. */
+@font-face {
+  font-family: "Certi Cifras";
+  src: url("@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-opsz-normal.woff2") format("woff2-variations");
+  font-weight: 200 800;
+  font-display: swap;
+  unicode-range: U+0025, U+0030-003A;
+}
+
 :root {
   /* --- Rampa de marca: morado ------------------------------------------- */
   --purple-50: #f6f3ff;
@@ -31,7 +42,20 @@
   --neutral-900: #1c1825;
 
   /* --- Tipografía, forma y profundidad ---------------------------------- */
-  --font-sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* Display: Bricolage Grotesque (títulos y cifras grandes).
+     Texto: Atkinson Hyperlegible Next, hecha para leerse sin esfuerzo (preguntas largas, formularios). */
+  --font-display: "Bricolage Grotesque Variable", "Bricolage Grotesque", system-ui, sans-serif;
+  --font-sans: "Certi Cifras", "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  /* Escala tipográfica (base 15 px, razón ~1,25). */
+  --fs-xs: 0.8rem;    /* 12 px: ejes, notas al pie */
+  --fs-sm: 0.875rem;  /* 13 px: metadatos */
+  --fs-md: 1rem;      /* 15 px: texto */
+  --fs-lg: 1.25rem;   /* 19 px: títulos de tarjeta */
+  --fs-xl: 1.6rem;    /* 24 px: cifras de las métricas */
+  --fs-2xl: 2.1rem;   /* 31 px: título de página */
+  --fs-hero: 4.5rem;  /* 67 px: cuenta regresiva y temporizador */
+  --focus-ring: 0 0 0 2px var(--surface), 0 0 0 4px var(--primary);
   --radius-sm: 8px;
   --radius: 14px;
   --radius-pill: 999px;

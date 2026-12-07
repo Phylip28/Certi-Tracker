@@ -26,7 +26,7 @@ function TimerPill() {
 
 function Shell() {
   const { error } = useStore();
-  const { data: due } = useLoad(() => api.mistakes(true));
+  const { data: due } = useLoad(() => api.mistakes({ due: true }));
 
   return (
     <div className="app">
@@ -34,7 +34,7 @@ function Shell() {
         <div className="brand">
           <span className="brand-mark">
             <svg width="16" height="16" viewBox="0 0 32 32" aria-hidden>
-              <path d="M7 17l6 6 12-14" stroke="white" strokeWidth="4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+              <path d="M7 17l6 6 12-14" stroke="currentColor" strokeWidth="4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
           </span>
           Certi-Tracker
@@ -44,12 +44,11 @@ function Shell() {
           <NavLink to="/sesiones">Sesiones <TimerPill /></NavLink>
           <NavLink to="/examenes">Exámenes</NavLink>
           <NavLink to="/errores">
-            Errores y repaso {due && due.length > 0 && <span className="count">{due.length}</span>}
+            Errores {due && due.length > 0 && <span className="count">{due.length}</span>}
           </NavLink>
           <NavLink to="/herramientas">Herramientas</NavLink>
           <NavLink to="/ajustes">Ajustes</NavLink>
         </nav>
-        <div className="sidebar-foot small muted">SAA → CloudOps → DevOps Pro</div>
       </aside>
       <main className="main">
         {error && <div className="error" style={{ marginBottom: 16 }}>{error}</div>}

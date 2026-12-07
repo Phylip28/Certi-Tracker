@@ -35,6 +35,7 @@ export interface Tool {
   phase: string;
   default_kind: Kind;
   url: string | null;
+  image: string | null;
   expires_on: string | null;
   is_active: boolean;
   minutes: number;
@@ -66,19 +67,24 @@ export interface DomainResult {
 export interface Exam {
   id: number;
   taken_on: string;
-  name: string;
   tool_id: number | null;
-  is_retake: boolean;
+  name: string;
+  questions_total: number;
   duration_minutes: number | null;
+  score_pct: number;
+  is_retake: boolean;
   notes: string;
   results: DomainResult[];
-  correct: number;
-  total: number;
-  pct: number;
-  weighted_pct: number;
+  correct_estimate: number;
+  wrong_logged: number;
+  unsure_logged: number;
+  weighted_pct: number | null;
 }
 
-export type ExamInput = Omit<Exam, "id" | "correct" | "total" | "pct" | "weighted_pct">;
+export type ExamInput = Pick<
+  Exam,
+  "taken_on" | "tool_id" | "name" | "questions_total" | "duration_minutes" | "score_pct" | "is_retake" | "notes" | "results"
+>;
 
 export interface DomainConfidence {
   domain_id: number;
@@ -95,19 +101,28 @@ export interface DomainConfidence {
 export interface Confidence {
   target: number;
   readiness: number | null;
+  overall: { attempts: number; recent: number | null; historic: number | null; trend: number | null; history: number[] };
+  domain_readiness: number | null;
   coverage: number;
   domains: DomainConfidence[];
 }
 
+export type QuestionStatus = "fallada" | "dudosa";
+
+export const STATUS_LABEL: Record<QuestionStatus, string> = { fallada: "Fallada", dudosa: "Dudosa" };
+
 export interface Mistake {
   id: number;
+  status: QuestionStatus;
   source: string;
   exam_id: number | null;
+  question_number: number | null;
   tool_id: number | null;
   domain_id: number | null;
   service: string;
   question: string;
   my_answer: string;
+  correct_answer: string;
   pattern: string;
   box: number;
   next_review_on: string;
@@ -118,7 +133,17 @@ export interface Mistake {
 
 export type MistakeInput = Pick<
   Mistake,
-  "source" | "exam_id" | "tool_id" | "domain_id" | "service" | "question" | "my_answer" | "pattern"
+  | "status"
+  | "source"
+  | "exam_id"
+  | "question_number"
+  | "tool_id"
+  | "domain_id"
+  | "service"
+  | "question"
+  | "my_answer"
+  | "correct_answer"
+  | "pattern"
 >;
 
 export interface Deadline {
@@ -149,8 +174,10 @@ export interface Dashboard {
   upcoming: { label: string; due_on: string; days_left: number; source: "deadline" | "tool" }[];
   reviews_due: number;
   mistakes_total: number;
+  unsure_total: number;
   readiness: number | null;
-  coverage: number;
+  readiness_trend: number | null;
+  exams_count: number;
   active_session: StudySession | null;
 }
 
@@ -220,10 +247,17 @@ export const api = {
   exams: () => request<Exam[]>("GET", "/exams"),
   createExam: (body: ExamInput) => request<Exam>("POST", "/exams", body),
   updateExam: (id: number, body: ExamInput) => request<Exam>("PUT", `/exams/${id}`, body),
-  deleteExam: (id: number) => request<void>("DELETE", `/exams/${id}`),
+  deleteExam: (id: number, deleteQuestions = false) =>
+    request<void>("DELETE", `/exams/${id}${deleteQuestions ? "?delete_questions=true" : ""}`),
   confidence: () => request<Confidence>("GET", "/confidence"),
 
-  mistakes: (due = false) => request<Mistake[]>("GET", `/mistakes${due ? "?due=true" : ""}`),
+  mistakes: (params: { due?: boolean; exam_id?: number; status?: QuestionStatus } = {}) => {
+    const q = new URLSearchParams();
+    if (params.due) q.set("due", "true");
+    if (params.exam_id != null) q.set("exam_id", String(params.exam_id));
+    if (params.status) q.set("status", params.status);
+    return request<Mistake[]>("GET", `/mistakes${q.size ? `?${q}` : ""}`);
+  },
   createMistake: (body: MistakeInput) => request<Mistake>("POST", "/mistakes", body),
   updateMistake: (id: number, body: MistakeInput) => request<Mistake>("PUT", `/mistakes/${id}`, body),
   reviewMistake: (id: number, correct: boolean) =>

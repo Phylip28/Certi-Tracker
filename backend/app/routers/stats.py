@@ -105,7 +105,8 @@ def dashboard(days: int = Query(30, ge=7, le=180), db: Session = Depends(get_db)
 
     conf = compute_confidence(db)
     reviews_due = db.scalar(select(func.count(Mistake.id)).where(Mistake.next_review_on <= today)) or 0
-    mistakes_total = db.scalar(select(func.count(Mistake.id))) or 0
+    mistakes_total = db.scalar(select(func.count(Mistake.id)).where(Mistake.status == "fallada")) or 0
+    unsure_total = db.scalar(select(func.count(Mistake.id)).where(Mistake.status == "dudosa")) or 0
 
     return {
         "today": today.isoformat(),
@@ -126,7 +127,9 @@ def dashboard(days: int = Query(30, ge=7, le=180), db: Session = Depends(get_db)
         "upcoming": upcoming,
         "reviews_due": reviews_due,
         "mistakes_total": mistakes_total,
+        "unsure_total": unsure_total,
         "readiness": conf["readiness"],
-        "coverage": conf["coverage"],
+        "readiness_trend": conf["overall"]["trend"],
+        "exams_count": conf["overall"]["attempts"],
         "active_session": active,
     }

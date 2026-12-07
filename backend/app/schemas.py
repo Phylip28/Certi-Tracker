@@ -4,6 +4,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 Kind = Literal["teoria", "practica", "evaluacion"]
+QuestionStatus = Literal["fallada", "dudosa"]
 
 
 class ORM(BaseModel):
@@ -47,8 +48,15 @@ class ToolBase(BaseModel):
     phase: str = ""
     default_kind: Kind = "teoria"
     url: str | None = None
+    image: str | None = Field(None, max_length=400_000)  # data URL de una imagen pequeña
     expires_on: date | None = None
     is_active: bool = True
+
+    @model_validator(mode="after")
+    def _check_image(self):
+        if self.image and not self.image.startswith("data:image/"):
+            raise ValueError("La imagen debe ser un data URL (data:image/…)")
+        return self
 
 
 class ToolIn(ToolBase):
@@ -127,12 +135,14 @@ class DomainResultIn(BaseModel):
 
 class ExamIn(BaseModel):
     taken_on: date
-    name: str = Field(min_length=1, max_length=200)
-    tool_id: int | None = None
+    tool_id: int | None = None  # fuente del examen
+    name: str = Field("", max_length=200)  # detalle opcional: "Set 3", "Modo examen"…
+    questions_total: int = Field(gt=0, le=1000)
+    duration_minutes: int | None = Field(None, ge=0, le=24 * 60)
+    score_pct: float = Field(ge=0, le=100)
     is_retake: bool = False
-    duration_minutes: int | None = Field(None, ge=0)
     notes: str = ""
-    results: list[DomainResultIn] = Field(min_length=1)
+    results: list[DomainResultIn] = []  # desglose por dominio, opcional
 
 
 class DomainResultOut(ORM):
@@ -144,30 +154,35 @@ class DomainResultOut(ORM):
 class ExamOut(ORM):
     id: int
     taken_on: date
-    name: str
     tool_id: int | None
-    is_retake: bool
+    name: str
+    questions_total: int
     duration_minutes: int | None
+    score_pct: float
+    is_retake: bool
     notes: str
     results: list[DomainResultOut]
-    correct: int
-    total: int
-    pct: float
-    weighted_pct: float  # ponderado por el peso oficial de cada dominio
+    correct_estimate: int  # preguntas correctas según el puntaje
+    wrong_logged: int  # preguntas anotadas como falladas
+    unsure_logged: int  # preguntas anotadas como dudosas
+    weighted_pct: float | None  # ponderado por peso de dominio, si hay desglose
 
 
 # --- Errores / tarjetas -------------------------------------------------------------
 
 
 class MistakeIn(BaseModel):
+    status: QuestionStatus = "fallada"
     source: str = ""
     exam_id: int | None = None
+    question_number: int | None = Field(None, ge=1)
     tool_id: int | None = None
     domain_id: int | None = None
     service: str = ""
     question: str = Field(min_length=1)
     my_answer: str = ""
-    pattern: str = Field(min_length=1)
+    correct_answer: str = ""
+    pattern: str = ""
 
 
 class MistakeOut(MistakeIn, ORM):

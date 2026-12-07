@@ -22,7 +22,8 @@ from app.services.timeutil import now_utc
 
 router = APIRouter(prefix="/api/data", tags=["respaldo"])
 
-FORMAT_VERSION = 1
+FORMAT_VERSION = 2
+SUPPORTED_VERSIONS = (1, 2)
 # Orden de inserción (padres primero). Se borra en orden inverso.
 TABLES = [
     ("certifications", Certification),
@@ -58,6 +59,16 @@ def _load(model, row: dict) -> dict:
     return out
 
 
+def _upgrade_v1_exams(db: Session) -> None:
+    """Los respaldos v1 no tienen puntaje ni cantidad de preguntas: salen del desglose."""
+    for exam in db.scalars(select(Exam)):
+        total = sum(r.total for r in exam.results)
+        correct = sum(r.correct for r in exam.results)
+        exam.questions_total = total
+        exam.score_pct = 100 * correct / total if total else 0
+    db.flush()
+
+
 @router.get("/export")
 def export_data(db: Session = Depends(get_db)):
     payload = {"format": "certi-tracker", "version": FORMAT_VERSION, "exported_at": now_utc().isoformat()}
@@ -70,8 +81,8 @@ def export_data(db: Session = Depends(get_db)):
 @router.post("/import")
 def import_data(payload: dict, db: Session = Depends(get_db)):
     """Reemplaza TODOS los datos por los del respaldo."""
-    if payload.get("format") != "certi-tracker" or payload.get("version") != FORMAT_VERSION:
-        raise HTTPException(422, "El archivo no es un respaldo válido de Certi-Tracker (v1)")
+    if payload.get("format") != "certi-tracker" or payload.get("version") not in SUPPORTED_VERSIONS:
+        raise HTTPException(422, "El archivo no es un respaldo válido de Certi-Tracker")
     try:
         for _, model in reversed(TABLES):
             db.execute(delete(model))
@@ -82,6 +93,8 @@ def import_data(payload: dict, db: Session = Depends(get_db)):
                 db.add(model(**_load(model, row)))
             db.flush()
             counts[name] = len(rows)
+        if payload.get("version") == 1:
+            _upgrade_v1_exams(db)
         if db.bind.dialect.name == "postgresql":
             for name, _ in TABLES:
                 db.execute(

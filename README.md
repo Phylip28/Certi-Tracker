@@ -10,13 +10,19 @@ Reemplaza a Anki, la hoja de cálculo y las notas sueltas. Todo queda en un solo
 |---|---|
 | **Inicio** | Meta y cuenta regresiva al examen, preparación estimada, horas totales y de la semana, avance de la meta diaria, racha, barras por día (teoría / práctica / evaluación), tiempo por dominio, repasos pendientes y próximas fechas límite. |
 | **Sesiones** | Temporizador con pausa. Cada sesión guarda tema, herramienta, dominio, tipo y una nota de lo que aprendiste. El tipo sale de la herramienta, pero lo puedes cambiar. También puedes registrar sesiones a mano. |
-| **Exámenes** | Resultados por dominio de cada simulacro y confianza por dominio: **reciente** (los últimos 3 exámenes, con pesos 3-2-1), **histórica** (promedio simple) y **preparación** ponderada por el peso oficial de cada dominio. Las repeticiones de un simulacro se guardan, pero no cuentan. |
-| **Errores y repaso** | Registro de preguntas falladas, escritas con tus palabras. Cada una es una tarjeta de repaso espaciado (cajas de Leitner: 1 → 3 → 7 → 14 → 30 días). |
-| **Herramientas** | Qué usas, para qué, en qué fase y cuándo vence. Viene precargada con el plan: Udemy, Claude, el emulador, la cuenta con créditos, Tutorials Dojo y el set oficial. |
+| **Exámenes** | Registro de cada simulacro que presentas: fuente, cantidad de preguntas, tiempo y puntaje final. El desglose por dominio es opcional. Incluye el puntaje reciente (últimos 3, pesos 3-2-1), el mejor puntaje, el ritmo por pregunta comparado con el examen real y la evolución en el tiempo. Desde cada examen anotas sus preguntas **falladas** o **dudosas**. Las repeticiones de un simulacro se guardan, pero no cuentan. |
+| **Errores** | Lista compacta de todas las preguntas falladas o dudosas (de exámenes o de otras fuentes), con una línea por pregunta. Al hacer clic se despliegan tu respuesta, la correcta y el patrón. Puedes filtrar por estado, dominio, servicio, fuente o texto, y ver los servicios donde más fallas. Cada pregunta es también una tarjeta de repaso espaciado (Leitner: 1 → 3 → 7 → 14 → 30 días). |
+| **Herramientas** | Tarjetas con imagen (la subes tú, o se usa un ícono según el tipo), tipo de sesión, fase y tiempo registrado. |
 | **Ajustes** | Fecha del examen, meta diaria, puntaje objetivo, fechas límite y respaldo/restauración en JSON. |
 
 > **¿Por qué hay un tipo "evaluación"?** Para que las horas de simulacros no inflen la
 > práctica y el balance entre teoría y práctica siga sirviendo.
+
+## Identidad visual
+
+Morado sobre blanco. Los colores, radios y sombras viven en
+[`frontend/src/theme/tokens.css`](frontend/src/theme/tokens.css), y las reglas de uso en
+[`DESIGN_SYSTEM.md`](DESIGN_SYSTEM.md).
 
 ## Ejecutar con Docker
 
@@ -78,7 +84,8 @@ backend/
   tests/
 frontend/
   src/pages/           Inicio, Sesiones, Exámenes, Errores, Herramientas, Ajustes
-  src/components/      temporizador, gráficas SVG, selects compartidos
+  src/components/      temporizador, gráficas SVG, formulario y lista de preguntas, selects compartidos
+  src/theme/tokens.css design system (colores, radios, sombras)
   nginx.conf
 docker-compose.yml
 ```
@@ -97,6 +104,8 @@ Decisiones a tener en cuenta:
 
 - [x] MVP: sesiones y temporizador, inicio con estadísticas, confianza por dominio, registro de errores, herramientas
 - [x] Repaso espaciado y respaldo en JSON
+- [x] Design system morado/blanco, exámenes como registro con preguntas falladas/dudosas
+- [ ] Análisis con IA de las preguntas anotadas: dónde fallas y por qué
 - [ ] Plan por fases y semanas (horas planeadas contra horas reales)
 - [ ] Checklist de labs y proyectos, con los servicios que cubre cada uno
 - [ ] Heatmap de días estudiados

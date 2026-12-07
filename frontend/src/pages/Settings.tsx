@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api } from "../api";
+import { api, type Domain } from "../api";
 import { ErrorBox } from "../components/common";
 import { daysLabel, fmtDate, todayISO } from "../format";
 import { useLoad, useStore } from "../store";
@@ -50,6 +50,118 @@ function GoalCard() {
           Guardar
         </button>
       </div>
+    </div>
+  );
+}
+
+function DomainRow({ d }: { d: Domain }) {
+  const { bump } = useStore();
+  const [code, setCode] = useState(d.code);
+  const [name, setName] = useState(d.name);
+  const [weight, setWeight] = useState(String(Math.round(d.weight * 1000) / 10));
+  const [error, setError] = useState<string | null>(null);
+  const dirty = code !== d.code || name !== d.name || Number(weight) !== Math.round(d.weight * 1000) / 10;
+
+  return (
+    <>
+      <div className="domain-row">
+        <input aria-label="Código" value={code} onChange={(e) => setCode(e.target.value)} />
+        <input aria-label="Nombre" value={name} onChange={(e) => setName(e.target.value)} />
+        <span className="row" style={{ gap: 4, flexWrap: "nowrap" }}>
+          <input aria-label="Peso en %" type="number" min={0} max={100} step="0.1" value={weight} onChange={(e) => setWeight(e.target.value)} />
+          <span className="muted small">%</span>
+        </span>
+        <span className="row" style={{ gap: 2, flexWrap: "nowrap", justifyContent: "flex-end" }}>
+          {dirty && (
+            <button
+              className="primary"
+              disabled={!name.trim()}
+              onClick={async () => {
+                try {
+                  await api.updateDomain(d.id, { name, code, weight: Number(weight) / 100 });
+                  setError(null);
+                  bump();
+                } catch (e) {
+                  setError((e as Error).message);
+                }
+              }}
+            >
+              Guardar
+            </button>
+          )}
+          <button
+            className="ghost danger"
+            onClick={async () => {
+              if (!confirm(`¿Borrar el dominio «${d.name}»? Se quita de los desgloses de examen; las sesiones y preguntas que lo usaban quedan sin dominio.`)) return;
+              try {
+                await api.deleteDomain(d.id);
+                bump();
+              } catch (e) {
+                setError((e as Error).message);
+              }
+            }}
+          >
+            Borrar
+          </button>
+        </span>
+      </div>
+      {error && <div className="error">{error}</div>}
+    </>
+  );
+}
+
+function DomainsCard() {
+  const { cert, bump } = useStore();
+  const [name, setName] = useState("");
+  const [weight, setWeight] = useState("0");
+  const [error, setError] = useState<string | null>(null);
+  if (!cert) return null;
+  const sum = Math.round(cert.domains.reduce((a, d) => a + d.weight, 0) * 1000) / 10;
+
+  return (
+    <div className="card stack">
+      <div className="card-head">
+        <h2>Dominios</h2>
+        <span className={`badge ${Math.abs(sum - 100) < 0.05 ? "good" : "warn"}`}>
+          {Math.abs(sum - 100) < 0.05 ? "✓" : "▲"} Los pesos suman {sum} %
+        </span>
+      </div>
+      <p className="small muted" style={{ margin: 0 }}>
+        Vienen con los dominios oficiales de la {cert.code}. Son los que salen en el desglose de los exámenes y al registrar
+        sesiones y preguntas. El peso se usa para la confianza ponderada.
+      </p>
+      <div className="stack" style={{ gap: 8 }}>
+        <div className="domain-row domain-head small muted">
+          <span>Código</span>
+          <span>Nombre</span>
+          <span>Peso</span>
+          <span />
+        </div>
+        {cert.domains.map((d) => (
+          <DomainRow key={`${d.id}-${d.code}-${d.name}-${d.weight}`} d={d} />
+        ))}
+      </div>
+      <div className="row" style={{ alignItems: "flex-end" }}>
+        <label className="field" style={{ flex: 3 }}>Nuevo dominio<input placeholder="Nombre" value={name} onChange={(e) => setName(e.target.value)} /></label>
+        <label className="field" style={{ maxWidth: 120 }}>Peso (%)<input type="number" min={0} max={100} value={weight} onChange={(e) => setWeight(e.target.value)} /></label>
+        <button
+          disabled={!name.trim()}
+          onClick={async () => {
+            try {
+              await api.createDomain({ name, weight: Number(weight) / 100 });
+              setName("");
+              setWeight("0");
+              setError(null);
+              bump();
+            } catch (e) {
+              setError((e as Error).message);
+            }
+          }}
+        >
+          Agregar
+        </button>
+      </div>
+      <ErrorBox error={error} />
     </div>
   );
 }
@@ -167,10 +279,11 @@ export function Settings() {
       <div className="page-head">
         <div>
           <h1>Ajustes</h1>
-          <p className="muted">Meta, fechas y respaldo.</p>
+          <p className="muted">Meta, dominios, fechas y respaldo.</p>
         </div>
       </div>
       <GoalCard />
+      <DomainsCard />
       <DeadlinesCard />
       <BackupCard />
     </div>

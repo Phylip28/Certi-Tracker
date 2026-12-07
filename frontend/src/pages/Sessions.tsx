@@ -164,7 +164,7 @@ export function Sessions() {
           <div className="empty">Todavía no hay sesiones terminadas.</div>
         ) : (
           <div className="table-wrap">
-            <table>
+            <table className="rtable">
               <thead>
                 <tr>
                   <th>Fecha</th>
@@ -182,20 +182,20 @@ export function Sessions() {
                     <EditRow key={s.id} s={s} onClose={() => setEditing(null)} />
                   ) : (
                     <tr key={s.id}>
-                      <td style={{ whiteSpace: "nowrap" }}>
+                      <td className="rt-inline" style={{ whiteSpace: "nowrap" }}>
                         {fmtDate(new Date(s.started_at).toLocaleDateString("en-CA"))}
                         <div className="small muted">
                           {new Date(s.started_at).toLocaleTimeString("es-CO", { hour: "numeric", minute: "2-digit" })}
                         </div>
                       </td>
-                      <td className="right num">{fmtMinutes(s.elapsed_seconds / 60)}</td>
-                      <td><KindBadge kind={s.kind} /></td>
-                      <td>{s.topic || <span className="muted">—</span>}</td>
+                      <td className="right num rt-inline"><strong>{fmtMinutes(s.elapsed_seconds / 60)}</strong></td>
+                      <td className="rt-inline"><KindBadge kind={s.kind} /></td>
+                      <td className={s.topic ? "" : "rt-empty"}>{s.topic || <span className="muted">—</span>}</td>
                       <td className="small">
                         {names.tool(s.tool_id)}
-                        <div className="muted">{names.domainCode(s.domain_id)}</div>
+                        <span className="muted"> · {names.domainCode(s.domain_id)}</span>
                       </td>
-                      <td className="small pre" style={{ maxWidth: 280 }}>{s.notes}</td>
+                      <td className="small pre" style={{ maxWidth: 280 }} data-label={s.notes ? "Notas" : ""}>{s.notes}</td>
                       <td className="right" style={{ whiteSpace: "nowrap" }}>
                         <button className="ghost" onClick={() => setEditing(s.id)}>Editar</button>
                         <button

@@ -1,5 +1,7 @@
-"""Confianza por dominio a partir de los resultados de simulacros.
+"""Confianza a partir de los simulacros registrados.
 
+- Global: con el puntaje final de cada examen (todos los simulacros lo dan).
+- Por dominio: solo con los exámenes que tienen desglose por dominio.
 - Histórico: promedio simple de todos los exámenes (sin repeticiones).
 - Reciente: promedio ponderado de los últimos 3 exámenes de ese dominio, pesos 3-2-1.
   Así el diagnóstico inicial no te hunde el número para siempre.
@@ -38,8 +40,21 @@ class DomainConfidence:
 def domain_confidence(domain_id: int, weight: float, scores: list[DomainScore]) -> DomainConfidence:
     valid = [s for s in scores if s.total > 0]
     out = DomainConfidence(domain_id=domain_id, weight=weight, attempts=len(valid))
+    _fill(out, valid)
+    return out
+
+
+def overall_confidence(scores: list[DomainScore]) -> DomainConfidence:
+    """Misma fórmula que por dominio, sobre el puntaje final de cada examen."""
+    valid = [s for s in scores if s.total > 0]
+    out = DomainConfidence(domain_id=0, weight=1.0, attempts=len(valid))
+    _fill(out, valid)
+    return out
+
+
+def _fill(out: DomainConfidence, valid: list[DomainScore]) -> None:
     if not valid:
-        return out
+        return
     newest_first = sorted(valid, key=lambda s: (s.taken_on, s.order), reverse=True)
     out.historic = sum(s.pct for s in valid) / len(valid)
     recent = newest_first[: len(RECENT_WEIGHTS)]
@@ -48,7 +63,6 @@ def domain_confidence(domain_id: int, weight: float, scores: list[DomainScore]) 
     if len(newest_first) >= 2:
         out.trend = newest_first[0].pct - newest_first[1].pct
     out.history = [s.pct for s in reversed(newest_first)]
-    return out
 
 
 def readiness(confidences: list[DomainConfidence]) -> tuple[float | None, float]:

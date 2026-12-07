@@ -24,6 +24,9 @@ from app.db import Base
 # y evaluación (simulacros y quizzes), separada para no inflar la práctica.
 SESSION_KINDS = ("teoria", "practica", "evaluacion")
 
+# Estado de una pregunta anotada: la fallaste o la acertaste sin estar seguro.
+QUESTION_STATUSES = ("fallada", "dudosa")
+
 
 def utcnow() -> datetime:
     return datetime.now(timezone.utc)
@@ -72,6 +75,8 @@ class Tool(Base):
     phase: Mapped[str] = mapped_column(String(60), default="")
     default_kind: Mapped[str] = mapped_column(String(20), default="teoria")
     url: Mapped[str | None] = mapped_column(String(500))
+    # Imagen pequeña como data URL (el frontend la reduce a ~160 px antes de subirla).
+    image: Mapped[str | None] = mapped_column(Text)
     expires_on: Mapped[date | None] = mapped_column(Date)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
 
@@ -99,14 +104,17 @@ class StudySession(Base):
 
 
 class Exam(Base):
-    """Un simulacro o quiz con resultado por dominio."""
+    """Registro de un simulacro ya presentado: fuente, preguntas, tiempo y puntaje.
+    El desglose por dominio es opcional (no todos los simulacros lo dan)."""
 
     __tablename__ = "exams"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     taken_on: Mapped[date] = mapped_column(Date)
-    name: Mapped[str] = mapped_column(String(200))
-    tool_id: Mapped[int | None] = mapped_column(ForeignKey("tools.id", ondelete="SET NULL"))
+    name: Mapped[str] = mapped_column(String(200), default="")  # detalle: "Set 3", "Modo examen"…
+    tool_id: Mapped[int | None] = mapped_column(ForeignKey("tools.id", ondelete="SET NULL"))  # fuente
+    questions_total: Mapped[int] = mapped_column(Integer, default=0)
+    score_pct: Mapped[float] = mapped_column(Float, default=0)  # puntaje final, 0–100
     # Repetir un simulacro infla el puntaje: se muestra, pero no cuenta para la confianza.
     is_retake: Mapped[bool] = mapped_column(Boolean, default=False)
     duration_minutes: Mapped[int | None] = mapped_column(Integer)
@@ -117,6 +125,7 @@ class Exam(Base):
     results: Mapped[list["ExamDomainResult"]] = relationship(
         back_populates="exam", cascade="all, delete-orphan"
     )
+    questions: Mapped[list["Mistake"]] = relationship(back_populates="exam")
 
 
 class ExamDomainResult(Base):
@@ -133,20 +142,24 @@ class ExamDomainResult(Base):
 
 
 class Mistake(Base):
-    """Pregunta fallada, escrita con tus palabras. También es una tarjeta de repaso
+    """Pregunta fallada o dudosa, escrita con tus palabras. Puede venir de un examen
+    registrado o de cualquier otra fuente. También es una tarjeta de repaso
     (sistema Leitner: caja 1 = repasar pronto, caja 5 = dominada)."""
 
     __tablename__ = "mistakes"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     source: Mapped[str] = mapped_column(String(200), default="")
-    exam_id: Mapped[int | None] = mapped_column(ForeignKey("exams.id", ondelete="SET NULL"))
+    exam_id: Mapped[int | None] = mapped_column(ForeignKey("exams.id", ondelete="SET NULL"), index=True)
     tool_id: Mapped[int | None] = mapped_column(ForeignKey("tools.id", ondelete="SET NULL"))
     domain_id: Mapped[int | None] = mapped_column(ForeignKey("domains.id", ondelete="SET NULL"))
+    status: Mapped[str] = mapped_column(String(20), default="fallada")
+    question_number: Mapped[int | None] = mapped_column(Integer)  # nº de la pregunta en el examen
     service: Mapped[str] = mapped_column(String(120), default="")
     question: Mapped[str] = mapped_column(Text)  # qué preguntaban
     my_answer: Mapped[str] = mapped_column(Text, default="")  # qué respondí
-    pattern: Mapped[str] = mapped_column(Text)  # el patrón correcto, con mis palabras
+    correct_answer: Mapped[str] = mapped_column(Text, default="")  # cuál era la correcta
+    pattern: Mapped[str] = mapped_column(Text, default="")  # por qué / patrón para reconocerla
     box: Mapped[int] = mapped_column(Integer, default=1)
     next_review_on: Mapped[date] = mapped_column(Date)
     last_reviewed_on: Mapped[date | None] = mapped_column(Date)
@@ -155,6 +168,7 @@ class Mistake(Base):
 
     tool: Mapped[Tool | None] = relationship()
     domain: Mapped[Domain | None] = relationship()
+    exam: Mapped[Exam | None] = relationship(back_populates="questions")
 
 
 class Deadline(Base):

@@ -1,15 +1,26 @@
-import { useState } from "react";
-import { api, type Tool, type ToolInput, type Kind } from "../api";
+import { useRef, useState } from "react";
+import { api, type Kind, type Tool, type ToolInput } from "../api";
 import { ErrorBox, KindBadge, KindSelect } from "../components/common";
+import { fileToSquareDataUrl, ToolImage } from "../components/ToolImage";
 import { daysLabel, fmtDate, fmtMinutes, todayISO } from "../format";
 import { useStore } from "../store";
 
-const EMPTY: ToolInput = { name: "", purpose: "", phase: "", default_kind: "teoria", url: null, expires_on: null, is_active: true };
+const EMPTY: ToolInput = {
+  name: "",
+  purpose: "",
+  phase: "",
+  default_kind: "teoria",
+  url: null,
+  image: null,
+  expires_on: null,
+  is_active: true,
+};
 
 function ToolForm({ initial, onDone }: { initial?: Tool; onDone: () => void }) {
   const { bump } = useStore();
   const [t, setT] = useState<ToolInput>(initial ? { ...initial } : EMPTY);
   const [error, setError] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
   const set = (patch: Partial<ToolInput>) => setT((x) => ({ ...x, ...patch }));
 
   async function save() {
@@ -27,24 +38,57 @@ function ToolForm({ initial, onDone }: { initial?: Tool; onDone: () => void }) {
   return (
     <div className="card stack">
       <h2>{initial ? `Editar ${initial.name}` : "Nueva herramienta"}</h2>
-      <div className="row">
-        <label className="field" style={{ flex: 2 }}>Nombre<input value={t.name} onChange={(e) => set({ name: e.target.value })} /></label>
-        <label className="field">Fase<input placeholder="Fase 1 · Diciembre" value={t.phase} onChange={(e) => set({ phase: e.target.value })} /></label>
-        <label className="field">Tipo por defecto<KindSelect value={t.default_kind} onChange={(v) => set({ default_kind: (v || "teoria") as Kind })} /></label>
-      </div>
-      <label className="field">Propósito<textarea value={t.purpose} onChange={(e) => set({ purpose: e.target.value })} /></label>
-      <div className="row">
-        <label className="field" style={{ flex: 2 }}>Enlace<input placeholder="https://…" value={t.url ?? ""} onChange={(e) => set({ url: e.target.value })} /></label>
-        <label className="field">Vence el<input type="date" value={t.expires_on ?? ""} onChange={(e) => set({ expires_on: e.target.value || null })} /></label>
-        <label className="check" style={{ alignSelf: "flex-end", paddingBottom: 8 }}>
-          <input type="checkbox" checked={t.is_active} onChange={(e) => set({ is_active: e.target.checked })} />
-          Activa
-        </label>
+      <div className="row" style={{ alignItems: "flex-start", gap: 18 }}>
+        <div className="stack" style={{ alignItems: "center", gap: 6 }}>
+          <div className="img-drop" onClick={() => fileRef.current?.click()} title="Subir imagen">
+            <ToolImage tool={t} size={96} />
+          </div>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*"
+            hidden
+            onChange={async (e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (!file) return;
+              try {
+                set({ image: await fileToSquareDataUrl(file) });
+              } catch (err) {
+                setError((err as Error).message);
+              }
+            }}
+          />
+          {t.image ? (
+            <button className="ghost small" onClick={() => set({ image: null })}>Quitar imagen</button>
+          ) : (
+            <button className="ghost small" onClick={() => fileRef.current?.click()}>Subir imagen</button>
+          )}
+        </div>
+        <div className="stack" style={{ flex: 1, minWidth: 260 }}>
+          <div className="row">
+            <label className="field" style={{ flex: 2 }}>Nombre<input value={t.name} onChange={(e) => set({ name: e.target.value })} /></label>
+            <label className="field">Tipo por defecto<KindSelect value={t.default_kind} onChange={(v) => set({ default_kind: (v || "teoria") as Kind })} /></label>
+          </div>
+          <label className="field">
+            Para qué la usas
+            <input value={t.purpose} onChange={(e) => set({ purpose: e.target.value })} placeholder="Una línea" />
+          </label>
+          <div className="row">
+            <label className="field">Fase<input placeholder="Diciembre" value={t.phase} onChange={(e) => set({ phase: e.target.value })} /></label>
+            <label className="field" style={{ flex: 2 }}>Enlace<input placeholder="https://…" value={t.url ?? ""} onChange={(e) => set({ url: e.target.value })} /></label>
+            <label className="field">Vence el<input type="date" value={t.expires_on ?? ""} onChange={(e) => set({ expires_on: e.target.value || null })} /></label>
+          </div>
+          <label className="check">
+            <input type="checkbox" checked={t.is_active} onChange={(e) => set({ is_active: e.target.checked })} />
+            Activa (aparece al elegir herramienta)
+          </label>
+        </div>
       </div>
       <ErrorBox error={error} />
       <div className="row">
         <button className="primary" disabled={!t.name} onClick={save}>Guardar</button>
-        <button onClick={onDone}>Cancelar</button>
+        <button className="ghost" onClick={onDone}>Cancelar</button>
       </div>
     </div>
   );
@@ -65,52 +109,52 @@ export function Tools() {
       <div className="page-head">
         <div>
           <h1>Herramientas</h1>
-          <p className="muted">Qué usas, para qué y hasta cuándo. Al elegirla en una sesión, define si cuenta como teoría, práctica o evaluación.</p>
+          <p className="muted">Toca una tarjeta para editarla y subirle una imagen.</p>
         </div>
-        {!form && <button className="primary" onClick={() => setForm("new")}>+ Nueva herramienta</button>}
+        {!form && <button className="primary" onClick={() => setForm("new")}>+ Nueva</button>}
       </div>
 
       {form && <ToolForm key={form === "new" ? "new" : form.id} initial={form === "new" ? undefined : form} onDone={() => setForm(null)} />}
 
-      <div className="grid cols-2">
+      <div className="tool-grid">
         {tools.map((t) => {
           const left = t.expires_on ? daysUntil(t.expires_on) : null;
           return (
-            <div className="card stack" key={t.id} style={{ gap: 8, opacity: t.is_active ? 1 : 0.6 }}>
-              <div className="row spread">
-                <h3>
-                  {t.url ? <a href={t.url} target="_blank" rel="noreferrer">{t.name}</a> : t.name}
-                </h3>
-                <KindBadge kind={t.default_kind} />
+            <div
+              className="card tool-card"
+              key={t.id}
+              style={{ opacity: t.is_active ? 1 : 0.55, cursor: "pointer" }}
+              title={t.purpose || undefined}
+              onClick={() => setForm(t)}
+            >
+              <div className="tool-actions" onClick={(e) => e.stopPropagation()}>
+                {t.url && (
+                  <a className="ghost small" href={t.url} target="_blank" rel="noreferrer" style={{ padding: "4px 8px" }}>Abrir ↗</a>
+                )}
+                <button
+                  className="ghost danger small"
+                  onClick={async () => {
+                    if (confirm(`¿Borrar «${t.name}»? Las sesiones que la usaban se conservan.`)) {
+                      await api.deleteTool(t.id);
+                      bump();
+                    }
+                  }}
+                >
+                  Borrar
+                </button>
               </div>
-              <div className="small muted">{t.phase || "Sin fase"}{!t.is_active && " · Inactiva"}</div>
-              <div>{t.purpose || <span className="muted">Sin propósito definido</span>}</div>
-              <div className="row spread small">
-                <span className="muted">
-                  Tiempo registrado: <strong className="num" style={{ color: "var(--text)" }}>{fmtMinutes(t.minutes)}</strong>
-                  {t.expires_on && (
-                    <>
-                      {" · "}
-                      {left! < 0 ? "Venció" : "Vence"} {fmtDate(t.expires_on, { day: "numeric", month: "short", year: "numeric" })}
-                      {left! >= 0 && ` (${daysLabel(left!)})`}
-                    </>
-                  )}
-                </span>
-                <span>
-                  <button className="ghost" onClick={() => setForm(t)}>Editar</button>
-                  <button
-                    className="ghost danger"
-                    onClick={async () => {
-                      if (confirm(`¿Borrar «${t.name}»? Las sesiones que la usaban se conservan, sin herramienta.`)) {
-                        await api.deleteTool(t.id);
-                        bump();
-                      }
-                    }}
-                  >
-                    Borrar
-                  </button>
-                </span>
+              <ToolImage tool={t} />
+              <div style={{ fontWeight: 600, marginTop: 4 }}>{t.name}</div>
+              <KindBadge kind={t.default_kind} />
+              <div className="tool-meta num">
+                {fmtMinutes(t.minutes)}
+                {t.phase && ` · ${t.phase}`}
               </div>
+              {left != null && left <= 30 && (
+                <span className={`badge ${left < 0 ? "bad" : left <= 7 ? "warn" : ""}`}>
+                  {left < 0 ? "Venció" : `Vence ${daysLabel(left)}`} · {fmtDate(t.expires_on!, { day: "numeric", month: "short" })}
+                </span>
+              )}
             </div>
           );
         })}

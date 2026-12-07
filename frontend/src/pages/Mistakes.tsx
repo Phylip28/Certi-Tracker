@@ -1,78 +1,61 @@
 import { useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
-import { api, type Mistake, type MistakeInput } from "../api";
-import { DomainSelect, ErrorBox, ToolSelect, useNames } from "../components/common";
+import { api, type Mistake, type QuestionStatus } from "../api";
+import { ErrorBox, useNames } from "../components/common";
 import { fmtDate } from "../format";
+import { QuestionForm } from "../components/QuestionForm";
+import { Boxes, QuestionList, StatusIcon } from "../components/QuestionList";
 import { useLoad, useStore } from "../store";
 
-function Boxes({ box }: { box: number }) {
-  return (
-    <span className="boxes" title={`Caja ${box} de 5`}>
-      {[1, 2, 3, 4, 5].map((b) => (
-        <span key={b} className={b <= box ? "on" : ""} />
-      ))}
-    </span>
-  );
-}
-
-function Review() {
+function Review({ onClose }: { onClose: () => void }) {
   const { bump } = useStore();
   const names = useNames();
-  const { data: due } = useLoad(() => api.mistakes(true));
+  const { data: due } = useLoad(() => api.mistakes({ due: true }));
   const [shown, setShown] = useState(false);
   const [done, setDone] = useState(0);
 
   if (!due) return null;
   const card = due[0];
 
+  async function answer(correct: boolean) {
+    await api.reviewMistake(card.id, correct);
+    setShown(false);
+    setDone((n) => n + 1);
+    bump();
+  }
+
   return (
     <div className="card stack">
       <div className="card-head">
         <h2>Repaso de hoy</h2>
-        <span className="small muted">
+        <span className="row small muted">
           {due.length} pendiente{due.length === 1 ? "" : "s"}
-          {done > 0 && ` · ${done} repasada${done === 1 ? "" : "s"} en esta sesión`}
+          {done > 0 && ` · ${done} hecha${done === 1 ? "" : "s"}`}
+          <button className="ghost" onClick={onClose}>Cerrar</button>
         </span>
       </div>
       {!card ? (
-        <div className="empty">No te toca repasar nada hoy. Las tarjetas nuevas salen al día siguiente de registrarlas.</div>
+        <div className="empty">¡Listo por hoy! Las preguntas nuevas salen al día siguiente de anotarlas.</div>
       ) : (
         <div className="flash">
           <div className="row spread small muted" style={{ marginBottom: 10 }}>
-            <span>{names.domain(card.domain_id)}{card.service && ` · ${card.service}`}</span>
+            <span className="row" style={{ gap: 8 }}>
+              <StatusIcon status={card.status} />
+              {names.domainCode(card.domain_id)}
+              {card.service && <span className="badge">{card.service}</span>}
+            </span>
             <Boxes box={card.box} />
           </div>
           <div className="q pre">{card.question}</div>
           {shown ? (
             <>
               <div className="a">
-                {card.my_answer && (
-                  <div className="small muted" style={{ marginBottom: 8 }}>Respondiste: {card.my_answer}</div>
-                )}
-                <strong>Patrón correcto:</strong> {card.pattern}
+                {card.my_answer && <div className="small muted" style={{ marginBottom: 6 }}>Respondiste: {card.my_answer}</div>}
+                <div><strong>Correcta:</strong> {card.correct_answer || "—"}</div>
+                {card.pattern && <div className="small" style={{ marginTop: 6 }}>{card.pattern}</div>}
               </div>
               <div className="row" style={{ marginTop: 16 }}>
-                <button
-                  onClick={async () => {
-                    await api.reviewMistake(card.id, false);
-                    setShown(false);
-                    setDone((n) => n + 1);
-                    bump();
-                  }}
-                >
-                  ✗ No lo sabía
-                </button>
-                <button
-                  className="primary"
-                  onClick={async () => {
-                    await api.reviewMistake(card.id, true);
-                    setShown(false);
-                    setDone((n) => n + 1);
-                    bump();
-                  }}
-                >
-                  ✓ Lo sabía
-                </button>
+                <button onClick={() => answer(false)}>✗ No la sabía</button>
+                <button className="primary" onClick={() => answer(true)}>✓ La sabía</button>
               </div>
             </>
           ) : (
@@ -87,184 +70,132 @@ function Review() {
   );
 }
 
-const EMPTY: MistakeInput = {
-  source: "",
-  exam_id: null,
-  tool_id: null,
-  domain_id: null,
-  service: "",
-  question: "",
-  my_answer: "",
-  pattern: "",
-};
-
-function MistakeForm({ initial, preset, onDone }: { initial?: Mistake; preset?: Partial<MistakeInput>; onDone: () => void }) {
-  const { bump } = useStore();
-  const [m, setM] = useState<MistakeInput>(initial ? { ...initial } : { ...EMPTY, ...preset });
-  const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(0);
-  const set = (patch: Partial<MistakeInput>) => setM((x) => ({ ...x, ...patch }));
-
-  async function save(another: boolean) {
-    try {
-      if (initial) await api.updateMistake(initial.id, m);
-      else await api.createMistake(m);
-      bump();
-      setError(null);
-      if (another) {
-        // Conserva origen, herramienta y examen para registrar varias seguidas.
-        setM((x) => ({ ...EMPTY, source: x.source, tool_id: x.tool_id, exam_id: x.exam_id, domain_id: x.domain_id }));
-        setSaved((n) => n + 1);
-      } else onDone();
-    } catch (e) {
-      setError((e as Error).message);
-    }
+function countBy<T>(items: T[], key: (x: T) => string | null) {
+  const map = new Map<string, number>();
+  for (const it of items) {
+    const k = key(it);
+    if (k) map.set(k, (map.get(k) ?? 0) + 1);
   }
-
-  return (
-    <div className="card stack">
-      <div className="card-head">
-        <h2>{initial ? "Editar error" : "Registrar pregunta fallada"}</h2>
-        {saved > 0 && <span className="badge good">✓ {saved} guardada{saved === 1 ? "" : "s"}</span>}
-      </div>
-      <p className="small muted" style={{ margin: 0 }}>
-        Escríbelo con tus palabras: qué preguntaban, qué respondiste y cuál es el patrón para reconocerlo la próxima vez.
-      </p>
-      <div className="row">
-        <label className="field">Origen<input placeholder="Ej.: Udemy sección 7 / Simulacro TD 2" value={m.source} onChange={(e) => set({ source: e.target.value })} /></label>
-        <label className="field">Herramienta<ToolSelect value={m.tool_id} onChange={(v) => set({ tool_id: v })} /></label>
-        <label className="field">Dominio<DomainSelect value={m.domain_id} onChange={(v) => set({ domain_id: v })} /></label>
-        <label className="field" style={{ maxWidth: 180 }}>Servicio<input placeholder="RDS, SQS, VPC…" value={m.service} onChange={(e) => set({ service: e.target.value })} /></label>
-      </div>
-      <label className="field">¿Qué preguntaban?<textarea value={m.question} onChange={(e) => set({ question: e.target.value })} placeholder="Ej.: Cifrar en reposo una RDS que ya existe sin cifrar." /></label>
-      <div className="row" style={{ alignItems: "stretch" }}>
-        <label className="field">¿Qué respondiste?<textarea value={m.my_answer} onChange={(e) => set({ my_answer: e.target.value })} placeholder="Ej.: Activar Multi-AZ con réplica cifrada." /></label>
-        <label className="field">Patrón correcto<textarea value={m.pattern} onChange={(e) => set({ pattern: e.target.value })} placeholder="Ej.: Snapshot → copia cifrada con KMS → restaurar instancia nueva." /></label>
-      </div>
-      <ErrorBox error={error} />
-      <div className="row">
-        <button className="primary" disabled={!m.question || !m.pattern} onClick={() => save(false)}>Guardar</button>
-        {!initial && <button disabled={!m.question || !m.pattern} onClick={() => save(true)}>Guardar y registrar otra</button>}
-        <button onClick={onDone}>Cerrar</button>
-      </div>
-    </div>
-  );
+  return [...map.entries()].sort((a, b) => b[1] - a[1]);
 }
 
 export function Mistakes() {
-  const { bump } = useStore();
+  const { cert } = useStore();
   const names = useNames();
-  const [params, setParams] = useSearchParams();
-  const examParam = params.get("exam");
-  const { data: mistakes, error } = useLoad(() => api.mistakes());
+  const { data: all, error } = useLoad(() => api.mistakes());
   const { data: exams } = useLoad(api.exams);
-  const [form, setForm] = useState<"new" | Mistake | null>(examParam ? "new" : null);
-  const [domainFilter, setDomainFilter] = useState<number | null>(null);
+  const { data: due } = useLoad(() => api.mistakes({ due: true }));
+  const [adding, setAdding] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
+  const [status, setStatus] = useState<QuestionStatus | null>(null);
+  const [domain, setDomain] = useState<number | null>(null);
+  const [service, setService] = useState<string | null>(null);
+  const [examId, setExamId] = useState<number | null>(null);
   const [q, setQ] = useState("");
 
-  const preset = useMemo(() => {
-    const exam = exams?.find((e) => String(e.id) === examParam);
-    return exam ? { exam_id: exam.id, source: exam.name, tool_id: exam.tool_id } : undefined;
-  }, [exams, examParam]);
+  const items = all ?? [];
+  const services = useMemo(() => countBy(items, (m) => m.service.trim() || null).slice(0, 8), [items]);
+  const byDomain = useMemo(() => countBy(items, (m) => (m.domain_id != null ? String(m.domain_id) : null)), [items]);
+  const examsWith = useMemo(() => (exams ?? []).filter((e) => e.wrong_logged + e.unsure_logged > 0), [exams]);
 
-  const filtered = (mistakes ?? []).filter(
-    (m) =>
-      (domainFilter == null || m.domain_id === domainFilter) &&
-      (!q || `${m.question} ${m.pattern} ${m.service} ${m.source}`.toLowerCase().includes(q.toLowerCase())),
+  const filtered = items.filter(
+    (m: Mistake) =>
+      (status == null || m.status === status) &&
+      (domain == null || m.domain_id === domain) &&
+      (service == null || m.service.trim() === service) &&
+      (examId == null || m.exam_id === examId) &&
+      (!q || `${m.question} ${m.correct_answer} ${m.pattern} ${m.service}`.toLowerCase().includes(q.toLowerCase())),
   );
-
-  const closeForm = () => {
-    setForm(null);
-    if (examParam) setParams({});
-  };
+  const wrong = items.filter((m) => m.status === "fallada").length;
+  const unsure = items.length - wrong;
+  const anyFilter = status || domain != null || service || examId != null || q;
 
   return (
     <div className="stack" style={{ gap: 16 }}>
       <div className="page-head">
         <div>
-          <h1>Errores y repaso</h1>
-          <p className="muted">Cada pregunta fallada es una tarjeta. Si la aciertas vuelve más tarde (1 → 3 → 7 → 14 → 30 días); si la fallas, mañana.</p>
+          <h1>Errores</h1>
+          <p className="muted">Todas las preguntas que fallaste o dudaste, de exámenes y de otras fuentes.</p>
         </div>
-        {!form && <button className="primary" onClick={() => setForm("new")}>+ Registrar error</button>}
+        <div className="row">
+          {!reviewing && (
+            <button className="soft" onClick={() => setReviewing(true)} disabled={!due?.length}>
+              Repasar hoy{due?.length ? ` (${due.length})` : ""}
+            </button>
+          )}
+          {!adding && <button className="primary" onClick={() => setAdding(true)}>+ Anotar pregunta</button>}
+        </div>
       </div>
 
-      {/* Con ?exam=…, espera a tener los exámenes para no reiniciar el formulario al llegar el preset. */}
-      {form && (!examParam || exams) && (
-        <MistakeForm
-          key={form === "new" ? `new-${preset?.exam_id ?? ""}` : form.id}
-          initial={form === "new" ? undefined : form}
-          preset={form === "new" ? preset : undefined}
-          onDone={closeForm}
-        />
+      {adding && (
+        <div className="card">
+          <QuestionForm onDone={() => setAdding(false)} />
+        </div>
       )}
 
-      <Review />
+      {reviewing && <Review onClose={() => setReviewing(false)} />}
+
+      <div className="grid cols-3">
+        <div className="card">
+          <div className="stat-label">Anotadas</div>
+          <div className="row" style={{ gap: 14, marginTop: 6 }}>
+            <span className="row" style={{ gap: 6 }}><StatusIcon status="fallada" /><strong className="num" style={{ fontSize: "1.5rem" }}>{wrong}</strong> <span className="muted small">falladas</span></span>
+            <span className="row" style={{ gap: 6 }}><StatusIcon status="dudosa" /><strong className="num" style={{ fontSize: "1.5rem" }}>{unsure}</strong> <span className="muted small">dudosas</span></span>
+          </div>
+        </div>
+        <div className="card span-2">
+          <div className="stat-label">Servicios con más preguntas</div>
+          <div className="row" style={{ gap: 6, marginTop: 8 }}>
+            {services.length === 0 && <span className="small muted">Aparecen cuando anotas el servicio de cada pregunta.</span>}
+            {services.map(([s, n]) => (
+              <button key={s} className={`chip ${service === s ? "on" : ""}`} onClick={() => setService(service === s ? null : s)}>
+                {s} <span className="n">{n}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
 
       <div className="card">
-        <div className="card-head">
-          <h2>Registro de errores</h2>
-          <span className="small muted">{filtered.length} de {mistakes?.length ?? 0}</span>
+        <div className="row" style={{ marginBottom: 12, gap: 8 }}>
+          <input style={{ flex: 2, minWidth: 180 }} placeholder="Buscar…" value={q} onChange={(e) => setQ(e.target.value)} />
+          <select style={{ flex: 1, minWidth: 160 }} value={examId ?? ""} onChange={(e) => setExamId(e.target.value ? Number(e.target.value) : null)}>
+            <option value="">Todas las fuentes</option>
+            {examsWith.map((e) => (
+              <option key={e.id} value={e.id}>
+                {fmtDate(e.taken_on, { day: "numeric", month: "short" })} · {e.tool_id != null ? names.tool(e.tool_id) : "Examen"}
+                {e.name ? ` ${e.name}` : ""} ({e.wrong_logged + e.unsure_logged})
+              </option>
+            ))}
+          </select>
         </div>
-        <div className="row" style={{ marginBottom: 12 }}>
-          <label className="field" style={{ flex: 2 }}>
-            Buscar
-            <input placeholder="Texto, servicio u origen" value={q} onChange={(e) => setQ(e.target.value)} />
-          </label>
-          <label className="field">
-            Dominio
-            <DomainSelect value={domainFilter} onChange={setDomainFilter} emptyLabel="Todos" />
-          </label>
+        <div className="row" style={{ gap: 6, marginBottom: 8 }}>
+          {(["fallada", "dudosa"] as QuestionStatus[]).map((s) => (
+            <button key={s} className={`chip ${status === s ? "on" : ""}`} onClick={() => setStatus(status === s ? null : s)}>
+              {s === "fallada" ? "✗ Falladas" : "? Dudosas"} <span className="n">{s === "fallada" ? wrong : unsure}</span>
+            </button>
+          ))}
+          <span style={{ width: 8 }} />
+          {byDomain.map(([id, n]) => {
+            const d = cert?.domains.find((x) => String(x.id) === id);
+            return (
+              <button key={id} className={`chip ${domain === Number(id) ? "on" : ""}`} title={d?.name} onClick={() => setDomain(domain === Number(id) ? null : Number(id))}>
+                {d?.code} <span className="n">{n}</span>
+              </button>
+            );
+          })}
+          {anyFilter && (
+            <button className="ghost small" onClick={() => { setStatus(null); setDomain(null); setService(null); setExamId(null); setQ(""); }}>
+              Limpiar filtros
+            </button>
+          )}
+          <span className="small muted" style={{ marginLeft: "auto" }}>{filtered.length} de {items.length}</span>
         </div>
         <ErrorBox error={error} />
         {filtered.length === 0 ? (
-          <div className="empty">Sin errores registrados todavía.</div>
+          <div className="empty">{items.length ? "Nada coincide con los filtros." : "Aún no anotas preguntas. Hazlo desde Exámenes o con «+ Anotar pregunta»."}</div>
         ) : (
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Pregunta</th>
-                  <th>Patrón correcto</th>
-                  <th>Dominio · Servicio</th>
-                  <th>Repaso</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map((m) => (
-                  <tr key={m.id}>
-                    <td className="pre" style={{ maxWidth: 300 }}>
-                      {m.question}
-                      {m.source && <div className="small muted">{m.source}</div>}
-                    </td>
-                    <td className="pre small" style={{ maxWidth: 300 }}>{m.pattern}</td>
-                    <td className="small">
-                      {names.domainCode(m.domain_id)}
-                      <div className="muted">{m.service || "—"}</div>
-                    </td>
-                    <td className="small" style={{ whiteSpace: "nowrap" }}>
-                      <Boxes box={m.box} />
-                      <div className="muted" style={{ marginTop: 4 }}>{fmtDate(m.next_review_on, { day: "numeric", month: "short" })}</div>
-                    </td>
-                    <td className="right" style={{ whiteSpace: "nowrap" }}>
-                      <button className="ghost" onClick={() => setForm(m)}>Editar</button>
-                      <button
-                        className="ghost danger"
-                        onClick={async () => {
-                          if (confirm("¿Borrar este error?")) {
-                            await api.deleteMistake(m.id);
-                            bump();
-                          }
-                        }}
-                      >
-                        Borrar
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <QuestionList items={filtered} exams={exams ?? []} />
         )}
       </div>
     </div>

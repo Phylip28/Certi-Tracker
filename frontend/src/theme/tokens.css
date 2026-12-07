@@ -1,0 +1,122 @@
+/*
+ * Certi-Tracker · Design system (tokens)
+ * Identidad: morado predominante sobre blanco.
+ * Documentación y reglas de uso: /DESIGN_SYSTEM.md
+ *
+ * Regla: los componentes usan SOLO tokens semánticos (--surface, --primary…),
+ * nunca la rampa directamente. Para cambiar la identidad se toca este archivo.
+ */
+
+:root {
+  /* --- Rampa de marca: morado ------------------------------------------- */
+  --purple-50: #f6f3ff;
+  --purple-100: #ede7fe;
+  --purple-200: #dcd2fd;
+  --purple-300: #c2b1fb;
+  --purple-400: #a487f7;
+  --purple-500: #8b5cf6;
+  --purple-600: #7c3aed;
+  --purple-700: #6a2bd4;
+  --purple-800: #5622ad;
+  --purple-900: #451d88;
+  --purple-950: #2a1060;
+
+  /* --- Neutros (levemente teñidos de morado) ---------------------------- */
+  --neutral-0: #ffffff;
+  --neutral-50: #faf9fc;
+  --neutral-100: #f3f1f7;
+  --neutral-200: #e7e4ee;
+  --neutral-400: #a19cae;
+  --neutral-600: #625d6e;
+  --neutral-900: #1c1825;
+
+  /* --- Tipografía, forma y profundidad ---------------------------------- */
+  --font-sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --radius-sm: 8px;
+  --radius: 14px;
+  --radius-pill: 999px;
+  --shadow-1: 0 1px 2px rgba(42, 16, 96, 0.06), 0 1px 1px rgba(42, 16, 96, 0.04);
+  --shadow-2: 0 8px 24px rgba(42, 16, 96, 0.12);
+
+  /* ===================== Tokens semánticos · claro ======================= */
+  color-scheme: light;
+  --page: var(--neutral-50);
+  --surface: var(--neutral-0);
+  --surface-2: var(--purple-50);
+  --text: var(--neutral-900);
+  --text-2: var(--neutral-600);
+  --border: rgba(69, 29, 136, 0.11);
+  --grid: var(--neutral-200);
+  --axis: #c9c4d4;
+
+  --primary: var(--purple-600);
+  --primary-hover: var(--purple-700);
+  --primary-soft: var(--purple-100);
+  --primary-ink: var(--purple-700); /* texto morado sobre blanco (enlaces, activos) */
+  --on-primary: #ffffff;
+  --accent: var(--primary);
+  --accent-ink: var(--on-primary);
+
+  /* Barra lateral y bloque "hero": el morado predomina aquí. */
+  --brand-surface: linear-gradient(165deg, var(--purple-700) 0%, var(--purple-900) 100%);
+  --on-brand: #ffffff;
+  --on-brand-2: rgba(255, 255, 255, 0.72);
+  --brand-hover: rgba(255, 255, 255, 0.1);
+  --brand-active: rgba(255, 255, 255, 0.18);
+
+  /* Series de datos (orden fijo, validado para daltonismo):
+     teoría = morado, práctica = naranja, evaluación = aqua. */
+  --k-teoria: #7c3aed;
+  --k-practica: #f47230;
+  --k-evaluacion: #00b894;
+
+  /* Estados: siempre con ícono + texto, nunca solo color. */
+  --good: #006c10;
+  --good-bg: #e3f5e6;
+  --warn: #8a5a00;
+  --warn-bg: #fff4d6;
+  --bad: #c62f30;
+  --bad-bg: #fde8e8;
+
+  --radius-card: var(--radius);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--text);
+  background: var(--page);
+}
+
+/* ======================= Tokens semánticos · oscuro ======================
+ * Se activan con <html data-theme="dark">. src/theme.ts lo pone según la
+ * elección del usuario (botón de la barra lateral) o, si no eligió, según el
+ * sistema operativo. */
+:root[data-theme="dark"] {
+    color-scheme: dark;
+    --page: #110e18;
+    --surface: #1a1625;
+    --surface-2: #241e33;
+    --text: #f1eef7;
+    --text-2: #a39db2;
+    --border: rgba(255, 255, 255, 0.09);
+    --grid: #2c2639;
+    --axis: #4a4359;
+
+    --primary: var(--purple-600); /* blanco encima: 5.7:1 */
+    --primary-hover: var(--purple-700);
+    --primary-soft: #2e2547;
+    --primary-ink: var(--purple-300);
+    --brand-surface: linear-gradient(165deg, #2a1a52 0%, #1a1130 100%);
+
+    --k-teoria: #9775f5;
+    --k-practica: #e76624;
+    --k-evaluacion: #00a888;
+
+    --good: #53c556;
+    --good-bg: #14301a;
+    --warn: #fbb315;
+    --warn-bg: #3a2c0b;
+    --bad: #f07071;
+    --bad-bg: #3a1616;
+    --shadow-1: none;
+    --shadow-2: 0 8px 24px rgba(0, 0, 0, 0.5);
+  }

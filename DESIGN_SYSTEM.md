@@ -1,0 +1,120 @@
+# Design system · Certi-Tracker
+
+Identidad visual del sitio: **morado predominante sobre blanco**.
+Los valores viven en [`frontend/src/theme/tokens.css`](frontend/src/theme/tokens.css): es la única fuente
+de verdad. Este documento explica qué es cada token y cuándo usarlo.
+
+## Principios
+
+1. **El morado manda, el blanco respira.** El morado ocupa la barra lateral, el bloque de
+   la meta, los botones principales y los estados activos. Las tarjetas y el contenido van
+   en blanco para que leer sea cómodo.
+2. **Un solo acento.** No hay un segundo color de marca. Las series de datos usan colores
+   distintos al morado de los botones solo donde hace falta distinguir categorías.
+3. **Los componentes solo usan tokens semánticos.** Nunca un `#hex` suelto ni un paso de la
+   rampa (`--purple-600`) dentro de un componente. Si hace falta un rol nuevo, se agrega
+   primero en `tokens.css`.
+
+## Rampa de marca (morado)
+
+| Token | Hex | Uso típico |
+|---|---|---|
+| `--purple-50`  | `#f6f3ff` | Fondo suave (hover, filas activas) |
+| `--purple-100` | `#ede7fe` | Botón suave, chips |
+| `--purple-200` | `#dcd2fd` | Bordes destacados |
+| `--purple-300` | `#c2b1fb` | Texto morado en modo oscuro |
+| `--purple-400` | `#a487f7` | Acentos de gráficas en modo oscuro |
+| `--purple-500` | `#8b5cf6` | Ilustraciones de herramientas |
+| `--purple-600` | `#7c3aed` | **Primario** (botones, foco, barras de magnitud) |
+| `--purple-700` | `#6a2bd4` | Hover del primario, enlaces, inicio del degradado de marca |
+| `--purple-800` | `#5622ad` | — |
+| `--purple-900` | `#451d88` | Final del degradado de marca |
+| `--purple-950` | `#2a1060` | Base de las sombras |
+
+Neutros: blanco `#ffffff` para las tarjetas, `#faf9fc` para la página y
+`#1c1825` / `#625d6e` para el texto. Todos están levemente teñidos de morado para que
+combinen con la marca.
+
+## Tokens semánticos
+
+| Rol | Claro | Oscuro | Para qué |
+|---|---|---|---|
+| `--page` | `#faf9fc` | `#110e18` | Fondo de la página |
+| `--surface` | `#ffffff` | `#1a1625` | Tarjetas, formularios, tablas |
+| `--surface-2` | `#f6f3ff` | `#241e33` | Hover, pistas de barras, fondos de chips |
+| `--text` / `--text-2` | `#1c1825` / `#625d6e` | `#f1eef7` / `#a39db2` | Texto principal y secundario |
+| `--border` | morado al 11 % | blanco al 9 % | Bordes finos |
+| `--primary` | `#7c3aed` | `#7c3aed` | Botón principal, foco, barras de magnitud (texto blanco encima: 5.7:1) |
+| `--primary-hover` | `#6a2bd4` | `#6a2bd4` | Hover del principal |
+| `--primary-soft` | `#ede7fe` | `#2e2547` | Botón secundario (`button.soft`) |
+| `--primary-ink` | `#6a2bd4` | `#c2b1fb` | Texto morado sobre blanco: enlaces, estados activos |
+| `--on-primary` | `#ffffff` | `#ffffff` | Texto sobre morado |
+| `--brand-surface` | degradado 700 → 900 | degradado violeta profundo | Barra lateral y tarjeta de la meta (`.brand-card`) |
+| `--on-brand` / `--on-brand-2` | blanco / blanco al 72 % | igual | Texto sobre la superficie de marca |
+
+## Colores de datos
+
+Las gráficas tienen sus propios colores, en orden fijo y validados para daltonismo
+(separación ΔE ≥ 12 entre pares adyacentes en los dos modos):
+
+| Serie | Claro | Oscuro |
+|---|---|---|
+| Teoría | `#7c3aed` (morado) | `#9775f5` |
+| Práctica | `#f47230` (naranja) | `#e76624` |
+| Evaluación | `#00b894` (aqua) | `#00a888` |
+
+- Teoría usa el morado de marca, así que la gráfica también tiene la identidad del sitio.
+- En modo claro, naranja y aqua tienen menos de 3:1 de contraste con el blanco. Por eso
+  toda gráfica va con leyenda y con un tooltip o una tabla con los valores.
+- Para magnitudes de una sola serie (confianza, tiempo por dominio) se usa solo `--primary`.
+- Si cambias estos colores, valídalos de nuevo antes de usarlos.
+
+## Estados
+
+`--good`, `--warn` y `--bad`, cada uno con su fondo `-bg`. **Siempre van con ícono y texto**
+(✓ En meta, ▲ Cerca, ● Por reforzar), nunca solo con el color. Se reservan para estados:
+no se usan como color de una serie.
+
+## Forma, tipografía y profundidad
+
+- Tipografía: la del sistema (`--font-sans`). Las cifras que se alinean en columnas usan `.num`
+  (`tabular-nums`).
+- Radios: `--radius-sm` 8 px (inputs, botones), `--radius` 14 px (tarjetas) y `--radius-pill`
+  (badges).
+- Sombras: `--shadow-1` en las tarjetas y `--shadow-2` en los elementos flotantes (tooltips).
+  En modo oscuro las tarjetas no llevan sombra.
+
+## Componentes base
+
+| Clase | Qué es |
+|---|---|
+| `.card` / `.card.brand-card` | Tarjeta blanca / tarjeta morada de marca |
+| `button.primary` / `button.soft` / `button.ghost` | Acción principal / secundaria / terciaria |
+| `.badge` (+ `.good`, `.warn`, `.bad`) | Etiquetas y estados |
+| `.chip` | Filtros que se activan y desactivan |
+| `.progress` | Barras de avance |
+
+## Modo claro y oscuro
+
+Los tokens oscuros se activan con `<html data-theme="dark">`. El botón de la barra lateral
+alterna entre los dos modos y guarda la elección en `localStorage`. Si nunca se eligió, se sigue
+al sistema operativo. Un script corto en `index.html` aplica el tema antes de pintar, así no
+hay destello. La lógica está en `src/theme.ts`.
+
+## Responsive
+
+| Ancho | Qué cambia |
+|---|---|
+| ≤ 1100 px | Métricas de 4 en 2 columnas; las acciones de cada examen bajan a su propia línea |
+| ≤ 900 px | La barra lateral pasa a ser una barra superior fija, con la navegación deslizable; las grillas pasan a 1 columna |
+| ≤ 600 px | Formularios a lo ancho (con pares cortos lado a lado), exámenes y sesiones apilados como tarjetas, herramientas 2 por fila, preguntas en una sola línea |
+
+Las gráficas se dibujan al ancho real de su contenedor (`useWidth`), así el texto conserva
+siempre su tamaño. En pantallas táctiles las acciones que en escritorio aparecen al pasar el
+mouse están siempre visibles.
+
+## Cómo cambiar la identidad
+
+1. Cambia la rampa `--purple-*` en `tokens.css`.
+2. Revisa que `--primary-ink` sobre `--surface` y el blanco sobre `--primary` sigan teniendo un contraste de al menos 4.5:1.
+3. Si tocas las series de datos, valídalas otra vez.

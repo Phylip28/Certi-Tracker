@@ -52,7 +52,7 @@ export function Dashboard() {
 
   return (
     <div className="stack" style={{ gap: 16 }}>
-      <div className="card hero">
+      <div className="card hero brand-card">
         <div>
           <div className="stat-label">Meta</div>
           <div className="goal">{c.code} · {c.name}</div>
@@ -60,8 +60,10 @@ export function Dashboard() {
             <span className="muted">Preparación estimada:</span>
             <strong className="num" style={{ fontSize: "1.2rem" }}>{fmtPct(d.readiness)}</strong>
             <TargetBadge value={d.readiness} target={c.target} />
-            {d.readiness != null && d.coverage < 1 && (
-              <span className="small muted">(con datos en {Math.round(d.coverage * 100)} % del examen)</span>
+            {d.readiness_trend != null && (
+              <span className="small muted">
+                {d.readiness_trend >= 0 ? "▲" : "▼"} {Math.abs(Math.round(d.readiness_trend * 100))} pts vs. el anterior
+              </span>
             )}
           </div>
           {d.readiness == null && (
@@ -166,10 +168,10 @@ export function Dashboard() {
           <div className="card-head"><h2>Repaso de hoy</h2></div>
           <div className="stat-value num">{d.reviews_due}</div>
           <div className="stat-sub">
-            {d.reviews_due === 1 ? "tarjeta pendiente" : "tarjetas pendientes"} · {d.mistakes_total} {d.mistakes_total === 1 ? "error registrado" : "errores registrados"}
+            {d.reviews_due === 1 ? "tarjeta pendiente" : "tarjetas pendientes"} · {d.mistakes_total} falladas · {d.unsure_total} dudosas
           </div>
           <div style={{ marginTop: 14 }}>
-            <Link to="/errores">{d.reviews_due ? "Repasar ahora →" : "Ver registro de errores →"}</Link>
+            <Link to="/errores">{d.reviews_due ? "Repasar ahora →" : "Ver errores →"}</Link>
           </div>
         </div>
 

@@ -41,6 +41,23 @@ a { color: var(--primary-ink); }
 .nav .count { font-size: 0.75rem; background: #ffffff; color: var(--purple-700); font-weight: 700; border-radius: 99px; padding: 1px 8px; }
 
 .main { padding: 28px 32px 60px; max-width: 1180px; width: 100%; }
+/* Pantallas anchas: el contenido crece y se centra en el espacio junto a la barra,
+ * en vez de quedarse pegado a la izquierda con media pantalla vacía. La letra sube
+ * un poco para que a 2560 px no se lea como un móvil en un monitor. */
+@media (min-width: 1440px) {
+  .main { max-width: 1400px; margin-inline: auto; padding-inline: 40px; }
+}
+@media (min-width: 1800px) {
+  :root { font-size: 16px; }
+  .app { grid-template-columns: 240px 1fr; }
+  .main { max-width: 1640px; padding: 36px 48px 72px; }
+  .grid { gap: 20px; }
+  .card { padding: 22px; }
+}
+@media (min-width: 2300px) {
+  :root { font-size: 17px; }
+  .main { max-width: 1880px; }
+}
 .main:focus { outline: none; box-shadow: none; }
 .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 22px; flex-wrap: wrap; }
 .page-head p { margin: 4px 0 0; }
@@ -79,7 +96,7 @@ a { color: var(--primary-ink); }
 .countdown .big-sub { margin-top: 8px; color: var(--on-brand-2); }
 .countdown a { color: var(--on-brand); font-weight: 600; }
 
-.readiness { grid-column: 1; margin-top: 18px; max-width: 640px; }
+.readiness { grid-column: 1; margin-top: 18px; max-width: 43rem; }
 .readiness-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
 .readiness-head .value { font-family: var(--font-display); font-size: var(--fs-xl); font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .readiness-track { position: relative; height: 12px; border-radius: var(--radius-pill); background: rgba(255, 255, 255, 0.16); }
@@ -159,7 +176,7 @@ td.right, th.right { text-align: right; }
 /* --- Charts --------------------------------------------------------------------- */
 .chart { position: relative; }
 .chart svg { display: block; width: 100%; height: auto; overflow: visible; }
-.chart text { fill: var(--text-2); font-size: 11px; }
+.chart text { fill: var(--text-2); font-size: 0.75rem; }
 .tooltip {
   position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--border);
   border-radius: 8px; padding: 8px 10px; font-size: 0.8rem; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);

@@ -29,8 +29,8 @@ export function DailyChart({ days, goal }: { days: Day[]; goal: number }) {
   const slot = innerW / days.length;
   const barW = Math.max(4, Math.min(22, slot * 0.62));
   const y = (v: number) => PAD.top + innerH - (v / max) * innerH;
-  // Una etiqueta cada ~56 px como mínimo, para que no se encimen en pantallas angostas.
-  const labelEvery = Math.max(1, Math.ceil(56 / slot));
+  // Una etiqueta cada ~64 px como mínimo, para que no se encimen en pantallas angostas.
+  const labelEvery = Math.max(1, Math.ceil(64 / slot));
 
   const hovered = hover != null ? days[hover] : null;
 

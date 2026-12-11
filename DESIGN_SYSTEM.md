@@ -51,6 +51,11 @@ combinen con la marca.
 | `--on-primary` | `#ffffff` | `#ffffff` | Texto sobre morado |
 | `--brand-surface` | degradado 700 → 900 | degradado violeta profundo | Barra lateral y tarjeta de la meta (`.brand-card`) |
 | `--on-brand` / `--on-brand-2` | blanco / blanco al 72 % | igual | Texto sobre la superficie de marca |
+| `--brand-inset` / `--brand-line` | blanco al 8 % / al 16 % | igual | Panel y líneas dentro de la superficie de marca (cuenta regresiva) |
+| `--brand-shadow` | sombra morada | contorno sutil | Profundidad del bloque de la meta |
+| `--nav-active-bg` / `--nav-active-ink` | blanco / `#6a2bd4` | `#7c3aed` / blanco | Sección activa en la barra lateral |
+| `--border-strong` | morado al 17 % | blanco al 14 % | Contorno de campos y botones (algo más visible que `--border`) |
+| `--primary-ring` | `#c2b1fb` | violeta al 55 % | Hover de campos y de tarjetas que se abren |
 
 ## Colores de datos
 
@@ -86,8 +91,12 @@ no se usan como color de una serie.
     (cara `"Certi Cifras"` con `unicode-range`, en `tokens.css`).
   - Escala (`--fs-xs` … `--fs-hero`, base 15 px, razón ~1,25). Las cifras que se alinean en columnas
     usan `.num` (`tabular-nums`). Las etiquetas van en minúscula, nunca en versalitas.
-- Radios: `--radius-sm` 8 px (inputs, botones), `--radius` 14 px (tarjetas) y `--radius-pill`
+- Radios: `--radius-sm` 8 px (inputs, botones), `--radius` 14 px (tarjetas), `--radius-lg` 20 px (solo el bloque de la meta) y `--radius-pill`
   (badges).
+- Movimiento: `--dur-1` (140 ms) para responder a una acción (hover, clic), `--dur-2` (260 ms) para revelar;
+  ambos con `--ease`. La única animación sin acción del usuario es el llenado de la pista de preparación al
+  entrar al inicio. `prefers-reduced-motion` las apaga todas.
+- Métricas: van en una sola franja (`.card.stat-strip`) dividida con líneas finas, no en tarjetas sueltas.
 - Sombras: `--shadow-1` en las tarjetas y `--shadow-2` en los elementos flotantes (tooltips).
   En modo oscuro las tarjetas no llevan sombra.
 

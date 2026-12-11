@@ -58,9 +58,14 @@
   --focus-ring: 0 0 0 2px var(--surface), 0 0 0 4px var(--primary);
   --radius-sm: 8px;
   --radius: 14px;
+  --radius-lg: 20px;   /* el bloque de la meta (hero) */
   --radius-pill: 999px;
+  /* Movimiento: rápido para respuestas a una acción, algo más lento para revelar. */
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --dur-1: 140ms;
+  --dur-2: 260ms;
   --shadow-1: 0 1px 2px rgba(42, 16, 96, 0.06), 0 1px 1px rgba(42, 16, 96, 0.04);
-  --shadow-2: 0 8px 24px rgba(42, 16, 96, 0.12);
+  --shadow-2: 0 2px 6px rgba(42, 16, 96, 0.06), 0 18px 40px -10px rgba(42, 16, 96, 0.22);
 
   /* ===================== Tokens semánticos · claro ======================= */
   color-scheme: light;
@@ -70,6 +75,8 @@
   --text: var(--neutral-900);
   --text-2: var(--neutral-600);
   --border: rgba(69, 29, 136, 0.11);
+  --border-strong: rgba(69, 29, 136, 0.17); /* contorno de campos y botones */
+  --primary-ring: var(--purple-300);       /* hover de campos y tarjetas que se abren */
   --grid: var(--neutral-200);
   --axis: #c9c4d4;
 
@@ -82,7 +89,14 @@
   --accent-ink: var(--on-primary);
 
   /* Barra lateral y bloque "hero": el morado predomina aquí. */
-  --brand-surface: linear-gradient(165deg, var(--purple-700) 0%, var(--purple-900) 100%);
+  --brand-surface:
+    radial-gradient(120% 130% at 0% 0%, rgba(255, 255, 255, 0.13) 0%, transparent 55%),
+    linear-gradient(160deg, var(--purple-700) 0%, var(--purple-900) 100%);
+  --brand-shadow: 0 1px 2px rgba(42, 16, 96, 0.18), 0 12px 32px -12px rgba(69, 29, 136, 0.55);
+  --brand-inset: rgba(255, 255, 255, 0.08);   /* panel dentro de la superficie de marca */
+  --brand-line: rgba(255, 255, 255, 0.16);
+  --nav-active-bg: #ffffff;
+  --nav-active-ink: var(--purple-700);
   --on-brand: #ffffff;
   --on-brand-2: rgba(255, 255, 255, 0.72);
   --brand-hover: rgba(255, 255, 255, 0.1);
@@ -127,6 +141,8 @@
     --text: #f1eef7;
     --text-2: #a39db2;
     --border: rgba(255, 255, 255, 0.09);
+    --border-strong: rgba(255, 255, 255, 0.14);
+    --primary-ring: rgba(164, 135, 247, 0.55);
     --grid: #2c2639;
     --axis: #4a4359;
 
@@ -134,7 +150,12 @@
     --primary-hover: var(--purple-700);
     --primary-soft: #2e2547;
     --primary-ink: var(--purple-300);
-    --brand-surface: linear-gradient(165deg, #2a1a52 0%, #1a1130 100%);
+    --brand-surface:
+      radial-gradient(120% 130% at 0% 0%, rgba(164, 135, 247, 0.16) 0%, transparent 55%),
+      linear-gradient(160deg, #2a1a52 0%, #1a1130 100%);
+    --brand-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06);
+    --nav-active-bg: var(--purple-600);
+    --nav-active-ink: #ffffff;
 
     --k-teoria: #9775f5;
     --k-practica: #e76624;

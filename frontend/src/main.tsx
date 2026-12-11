@@ -1,4 +1,4 @@
-import { StrictMode, useEffect } from "react";
+import { StrictMode, useEffect, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, NavLink, Route, Routes, useLocation } from "react-router-dom";
 import { api } from "./api";
@@ -55,6 +55,30 @@ function ThemeToggle() {
   );
 }
 
+/** Íconos de la navegación (trazo de 1,8 px, 24×24). Decorativos: el texto los nombra. */
+const NAV_ICON: Record<string, ReactNode> = {
+  inicio: <><path d="M3 10.5 12 3l9 7.5" /><path d="M5.5 9v11.5h13V9" /><path d="M10 20.5v-6h4v6" /></>,
+  sesiones: <><circle cx="12" cy="13.5" r="7.5" /><path d="M12 10v3.5l2.2 2.2M9.5 2.5h5" /></>,
+  examenes: <><rect x="8.5" y="2.5" width="7" height="4" rx="1" /><path d="M15.5 4.5H18a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 20V6A1.5 1.5 0 0 1 6 4.5h2.5" /><path d="m9 14 2 2 4-4" /></>,
+  errores: <><path d="M3.5 12a8.5 8.5 0 0 1 14.6-5.9L20.5 8.5" /><path d="M20.5 3.5v5h-5" /><path d="M20.5 12a8.5 8.5 0 0 1-14.6 5.9L3.5 15.5" /><path d="M8.5 15.5h-5v5" /></>,
+  herramientas: <><path d="M4.5 19V5a2.5 2.5 0 0 1 2.5-2.5h12.5v15H7a2.5 2.5 0 0 0 0 5h12.5v-4.5" /></>,
+  ajustes: <><path d="M5 21v-7M5 10V3M12 21v-9M12 8V3M19 21v-5M19 12V3M2.5 14h5M9.5 8h5M16.5 16h5" /></>,
+};
+
+function NavItem({ to, icon, label, children }: { to: string; icon: string; label: string; children?: ReactNode }) {
+  return (
+    <NavLink to={to} end={to === "/"}>
+      <span className="nav-label">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          {NAV_ICON[icon]}
+        </svg>
+        {label}
+      </span>
+      {children}
+    </NavLink>
+  );
+}
+
 const TITLES: Record<string, string> = {
   "/": "Inicio",
   "/sesiones": "Sesiones",
@@ -101,18 +125,17 @@ function Shell() {
           </span>
           Certi-Tracker
         </div>
-        <nav className="nav stack" style={{ gap: 2 }} aria-label="Secciones">
-          <NavLink to="/" end>Inicio</NavLink>
-          <NavLink to="/sesiones">Sesiones <TimerPill /></NavLink>
-          <NavLink to="/examenes">Exámenes</NavLink>
-          <NavLink to="/errores">
-            Errores{" "}
+        <nav className="nav stack" style={{ gap: 3 }} aria-label="Secciones">
+          <NavItem to="/" icon="inicio" label="Inicio" />
+          <NavItem to="/sesiones" icon="sesiones" label="Sesiones"><TimerPill /></NavItem>
+          <NavItem to="/examenes" icon="examenes" label="Exámenes" />
+          <NavItem to="/errores" icon="errores" label="Errores">
             {due && due.length > 0 && (
               <span className="count" aria-label={`${due.length} por repasar hoy`}>{due.length}</span>
             )}
-          </NavLink>
-          <NavLink to="/herramientas">Herramientas</NavLink>
-          <NavLink to="/ajustes">Ajustes</NavLink>
+          </NavItem>
+          <NavItem to="/herramientas" icon="herramientas" label="Herramientas" />
+          <NavItem to="/ajustes" icon="ajustes" label="Ajustes" />
         </nav>
         <div className="sidebar-foot">
           <ThemeToggle />

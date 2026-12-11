@@ -48,6 +48,7 @@ function ReadinessTrack({ value, target, trend }: { value: number | null; target
         <div className="readiness-track" aria-hidden>
           <div className="readiness-pass" style={{ left: `${target * 100}%` }} />
         </div>
+        <div className="readiness-ticks" aria-hidden />
         <div className="readiness-empty">
           La preparación sale de tus simulacros. <Link to="/examenes">Registra el primero</Link> para ver qué tan
           cerca estás del {fmtPct(target)}.
@@ -75,12 +76,28 @@ function ReadinessTrack({ value, target, trend }: { value: number | null; target
         <div className="readiness-fill" style={{ width: `${Math.min(1, value) * 100}%` }} />
         <div className="readiness-pass" style={{ left: `${target * 100}%` }} />
       </div>
+      <div className="readiness-ticks" aria-hidden />
       <div className="readiness-scale">
+        <span className="end" style={{ left: 0 }}>0</span>
+        <span className="end" style={{ right: 0 }}>100</span>
         {/* La etiqueta crece hacia el lado con más espacio, para no salirse de la pista. */}
         <span className="pass-label" style={target > 0.5 ? { right: `${(1 - target) * 100}%` } : { left: `${target * 100}%` }}>
           Meta {fmtPct(target)} · {gap > 0 ? `${gap === 1 ? "falta 1 punto" : `faltan ${gap} puntos`}` : "superada"}
         </span>
       </div>
+    </div>
+  );
+}
+
+/** Últimos 14 días: cuadro lleno si estudiaste ese día. Muestra la racha de un vistazo. */
+function StreakDays({ days }: { days: ({ date: string } & ByKind)[] }) {
+  const last = days.slice(-14);
+  return (
+    <div className="streak-days stat-foot" aria-hidden>
+      {last.map((d) => {
+        const min = KINDS.reduce((a, k) => a + d[k], 0);
+        return <span key={d.date} className={min > 0 ? "on" : undefined} title={`${fmtDate(d.date, { day: "numeric", month: "short" })}: ${fmtMinutes(min)}`} />;
+      })}
     </div>
   );
 }
@@ -131,31 +148,32 @@ export function Dashboard() {
         </Link>
       )}
 
-      <div className="grid cols-4">
-        <div className="card">
+      <div className="card stat-strip">
+        <div>
           <div className="stat-label">Horas dedicadas</div>
           <div className="stat-value num">{fmtHours(d.totals.minutes)} h</div>
           <div className="stat-sub">{d.totals.sessions} sesiones</div>
-          <div style={{ marginTop: 10 }}><SplitBar byKind={d.totals.by_kind} /></div>
+          <div className="stat-foot"><SplitBar byKind={d.totals.by_kind} /></div>
         </div>
-        <div className="card">
+        <div>
           <div className="stat-label">Esta semana</div>
           <div className="stat-value num">{fmtHours(d.week.minutes)} h</div>
           <div className="stat-sub">desde el {fmtDate(d.week.start, { weekday: "long", day: "numeric" })}</div>
-          <div style={{ marginTop: 10 }}><SplitBar byKind={d.week.by_kind} /></div>
+          <div className="stat-foot"><SplitBar byKind={d.week.by_kind} /></div>
         </div>
-        <div className="card">
+        <div>
           <div className="stat-label">Hoy</div>
           <div className="stat-value num">{fmtMinutes(d.today_minutes.minutes)}</div>
           <div className="stat-sub">de {fmtMinutes(goal)} · {Math.round(todayPct * 100)} %</div>
-          <div className="progress" style={{ marginTop: 10 }}>
+          <div className="progress stat-foot">
             <span style={{ width: `${todayPct * 100}%`, background: todayPct >= 1 ? "var(--good)" : "var(--accent)" }} />
           </div>
         </div>
-        <div className="card">
+        <div>
           <div className="stat-label">Racha</div>
           <div className="stat-value num">{d.streak.current} {d.streak.current === 1 ? "día" : "días"}</div>
           <div className="stat-sub">Mejor racha: {d.streak.best}</div>
+          <StreakDays days={d.daily} />
         </div>
       </div>
 
@@ -206,8 +224,10 @@ export function Dashboard() {
           <div className="stat-sub">
             {d.reviews_due === 1 ? "tarjeta pendiente" : "tarjetas pendientes"} · {d.mistakes_total} falladas · {d.unsure_total} dudosas
           </div>
-          <div style={{ marginTop: 14 }}>
-            <Link to="/errores">{d.reviews_due ? "Repasar ahora" : "Ver errores"}</Link>
+          <div style={{ marginTop: 16 }}>
+            <Link to="/errores" className={`btn ${d.reviews_due ? "primary" : "soft"}`}>
+              {d.reviews_due ? "Repasar ahora" : "Ver errores"}
+            </Link>
           </div>
         </div>
 

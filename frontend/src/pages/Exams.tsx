@@ -175,23 +175,23 @@ export function Exams() {
       )}
 
       {conf && (
-        <div className="grid cols-4">
-          <div className="card">
+        <div className="card stat-strip">
+          <div>
             <div className="stat-label">Puntaje reciente</div>
             <div className="stat-value num">{fmtPct(conf.overall.recent)}</div>
             <div className="row" style={{ marginTop: 6 }}><TargetBadge value={conf.overall.recent} target={conf.target} /></div>
           </div>
-          <div className="card">
+          <div>
             <div className="stat-label">Mejor puntaje</div>
             <div className="stat-value num">{best != null ? `${fmtNum(best, 0)} %` : "—"}</div>
             <div className="stat-sub">meta {fmtPct(conf.target)}</div>
           </div>
-          <div className="card">
+          <div>
             <div className="stat-label">Ritmo</div>
             <div className="stat-value num">{pace != null ? `${fmtNum(pace)} min` : "—"}</div>
             <div className="stat-sub">por pregunta; en el real tienes {fmtNum(REAL_PACE)}</div>
           </div>
-          <div className="card">
+          <div>
             <div className="stat-label">Exámenes</div>
             <div className="stat-value num">{exams?.length ?? 0}</div>
             <div className="stat-sub">{(exams?.length ?? 0) - counted.length} repeticiones</div>

@@ -183,6 +183,17 @@ a { color: var(--primary-ink); }
 .readiness-scale .end { opacity: 0.7; }
 .readiness-empty { color: var(--on-brand-2); font-size: var(--fs-sm); margin-top: 10px; }
 
+/* En un curso: la lección que sigue, con su acción a la mano. */
+.next-lesson { display: flex; align-items: center; justify-content: space-between; gap: 12px 24px; margin-top: 16px; }
+.next-lesson > div { min-width: 0; overflow-wrap: anywhere; }
+.next-lesson a { font-size: var(--fs-lg); font-family: var(--font-display); font-weight: 650; text-decoration: none; }
+.next-lesson a:hover { text-decoration: underline; }
+.next-lesson button { flex: none; min-height: 44px; background: var(--nav-active-bg); color: var(--nav-active-ink); border-color: transparent; font-weight: 600; }
+.next-lesson button:hover { filter: brightness(0.96); }
+.hero :where(a, button):focus-visible { box-shadow: 0 0 0 2px var(--on-brand); }
+.countdown .pace { font-size: var(--fs-sm); margin-top: 4px; }
+.countdown:has(.pace) { max-width: 300px; }
+
 .progress { height: 10px; border-radius: 99px; background: var(--surface-2); overflow: hidden; display: flex; gap: 2px; }
 .progress > span { height: 100%; }
 .progress > span:last-child { border-radius: 0 99px 99px 0; }
@@ -426,7 +437,7 @@ input[type="radio"], input[type="checkbox"] { accent-color: var(--primary); }
 .card.module-list { padding-block: 4px; }
 .module + .module { border-top: 1px solid var(--border); }
 .module-toggle {
-  display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: center; gap: 10px; flex: 1; min-width: 0;
+  display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%;
   min-height: 56px; padding: 10px 6px; text-align: left; border: 0; background: none;
 }
 .module-toggle svg { color: var(--text-2); transition: transform var(--dur-1) var(--ease); }
@@ -550,6 +561,9 @@ details summary { cursor: pointer; color: var(--primary-ink); font-size: 0.9rem;
     gap: 10px; min-width: 0; padding: 0; background: none; border: 0; margin-bottom: 6px;
   }
   .countdown .big-sub { margin: 0; }
+  .hero .countdown { flex-wrap: wrap; }
+  .countdown .pace { flex-basis: 100%; }
+  .hero .countdown { max-width: none; }
   .readiness { max-width: none; }
   .conf-row { grid-template-columns: minmax(0, 1fr) 56px; }
   .conf-row > :first-child { grid-column: 1 / -1; }
@@ -574,6 +588,7 @@ details summary { cursor: pointer; color: var(--primary-ink); font-size: 0.9rem;
   .project-row { grid-template-columns: minmax(0, 1fr); padding: 14px 0; }
   .project-actions .soft { flex: 1; }
   .kind-picker { grid-template-columns: 1fr; }
+  .next-lesson { flex-direction: column; align-items: stretch; }
   .practice-row { flex-direction: column; }
   .practice-actions { width: 100%; }
   .practice-actions button { min-height: 44px; }

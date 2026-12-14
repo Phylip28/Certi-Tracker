@@ -232,6 +232,14 @@ export type ByKind = Record<Kind, number>;
 
 export type Day = { date: string } & ByKind;
 
+export interface CourseProgress {
+  lessons_total: number;
+  lessons_done: number;
+  /** La primera sin ver, en el orden del temario; null si no queda ninguna. */
+  next_lesson: { id: number; title: string; module: string } | null;
+  practices: Record<PracticeStatus, number>;
+}
+
 export interface Dashboard {
   today: string;
   certification: {
@@ -257,6 +265,8 @@ export interface Dashboard {
   readiness_trend: number | null;
   exams_count: number;
   active_session: StudySession | null;
+  /** Solo en un curso. */
+  course: CourseProgress | null;
 }
 
 export class ApiError extends Error {

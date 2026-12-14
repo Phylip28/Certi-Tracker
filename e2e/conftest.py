@@ -66,14 +66,14 @@ def api() -> Api:
 def baseline(api: Api) -> dict:
     """Respaldo con un solo proyecto, sus dominios y herramientas, sin actividad."""
     data = api.get("/data/export")
-    for key in ("study_sessions", "exams", "exam_domain_results", "mistakes", "deadlines"):
+    for key in ("study_sessions", "exams", "exam_domain_results", "mistakes", "deadlines", "lessons", "practices"):
         data[key] = []
     # La corrida anterior pudo dejar otros proyectos: solo cuenta el primero, el sembrado.
     project = data["certifications"][0]
     data["certifications"] = [project]
     for key in ("domains", "tools"):
         data[key] = [row for row in data[key] if row["certification_id"] == project["id"]]
-    project.update(is_active=True, exam_date=None, target_score=80, daily_goal_minutes=90)
+    project.update(is_active=True, kind="certificacion", exam_date=None, target_score=80, daily_goal_minutes=90)
     return data
 
 

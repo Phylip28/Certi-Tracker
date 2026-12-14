@@ -420,6 +420,37 @@ kbd {
 input[type="radio"], input[type="checkbox"] { accent-color: var(--primary); }
 .kind-picker input { width: auto; margin: 3px 0 0; }
 
+/* --- Contenido de un curso -------------------------------------------------------- */
+.course-progress { display: grid; gap: 10px; }
+.course-progress .progress > span { background: var(--primary); transition: width var(--dur-2) var(--ease); }
+.card.module-list { padding-block: 4px; }
+.module + .module { border-top: 1px solid var(--border); }
+.module-toggle {
+  display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: center; gap: 10px; flex: 1; min-width: 0;
+  min-height: 56px; padding: 10px 6px; text-align: left; border: 0; background: none;
+}
+.module-toggle svg { color: var(--text-2); transition: transform var(--dur-1) var(--ease); }
+.module-toggle[aria-expanded="true"] svg { transform: rotate(90deg); }
+.module-name { font-family: var(--font-display); font-size: var(--fs-md); font-weight: 650; overflow-wrap: anywhere; }
+.module-count { color: var(--text-2); font-size: var(--fs-sm); white-space: nowrap; }
+.module-count.done { color: var(--good); font-weight: 600; }
+.lessons { list-style: none; margin: 0; padding: 0 0 12px 28px; }
+.lesson { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 8px 10px; border-radius: var(--radius-sm); cursor: pointer; transition: background-color var(--dur-1) var(--ease); }
+.lesson:hover { background: var(--surface-2); }
+.lesson:has(:focus-visible) { box-shadow: var(--focus-ring); }
+.lesson input { flex: none; width: 20px; height: 20px; margin: 0; cursor: pointer; }
+.lesson input:focus { box-shadow: none; }
+.lesson > span:first-of-type { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.lesson.done > span:first-of-type { color: var(--text-2); }
+.lesson.next { background: var(--primary-soft); color: var(--primary-ink); font-weight: 600; }
+.lesson.next .badge { background: var(--surface); color: var(--primary-ink); }
+.syllabus-edit { display: flex; align-items: center; gap: 4px; padding: 4px 0; }
+.syllabus-edit > input { flex: 1; min-width: 0; }
+.icon-btn[aria-disabled="true"] { opacity: 0.35; cursor: not-allowed; }
+.icon-btn { display: grid; place-items: center; flex: none; width: 36px; height: 36px; padding: 0 !important; }
+.module .syllabus-edit.title > input { font-weight: 650; }
+.lessons .empty { text-align: left; padding: 6px 10px; }
+
 /* --- Herramientas -------------------------------------------------------------- */
 .tool-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 16px; }
 .tool-card .tool-open {
@@ -534,6 +565,10 @@ details summary { cursor: pointer; color: var(--primary-ink); font-size: 0.9rem;
   .project-row { grid-template-columns: minmax(0, 1fr); padding: 14px 0; }
   .project-actions .soft { flex: 1; }
   .kind-picker { grid-template-columns: 1fr; }
+  .lessons { padding-left: 0; }
+  .icon-btn { width: 44px; height: 44px; }
+  .syllabus-edit { gap: 0; }
+  .syllabus-edit > input { margin-right: 4px; }
   /* «Volver a hoy» va en su propia línea para no empujar las flechas. */
   .week-nav { width: 100%; justify-content: space-between; flex-wrap: wrap; }
   .week-nav .ghost { order: 1; flex-basis: 100%; min-height: 44px; }

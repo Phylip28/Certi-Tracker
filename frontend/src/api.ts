@@ -190,6 +190,16 @@ export type MistakeInput = Pick<
   | "pattern"
 >;
 
+export interface Lesson {
+  id: number;
+  /** Módulo. */
+  domain_id: number;
+  title: string;
+  position: number;
+  /** Cuándo la marcaste como vista; null si falta. */
+  done_at: string | null;
+}
+
 export interface Deadline {
   id: number;
   label: string;
@@ -356,6 +366,17 @@ export const api = {
   updateDomain: (id: number, body: { name: string; code?: string | null; weight: number }) =>
     request<Domain>("PUT", `/domains/${id}`, body),
   deleteDomain: (id: number) => request<void>("DELETE", `/domains/${id}`),
+
+  moveDomain: (id: number, delta: -1 | 1) => request<void>("POST", `/domains/${id}/move`, { delta }),
+
+  /** En el orden del curso. */
+  lessons: () => request<Lesson[]>("GET", "/lessons"),
+  createLesson: (body: { domain_id: number; title: string }) => request<Lesson>("POST", "/lessons", body),
+  addSyllabus: (modules: ModuleInput[]) =>
+    request<{ modules: number; lessons: number; skipped: number }>("POST", "/lessons/bulk", { modules }),
+  updateLesson: (id: number, body: { title?: string; done?: boolean }) => request<Lesson>("PATCH", `/lessons/${id}`, body),
+  moveLesson: (id: number, delta: -1 | 1) => request<void>("POST", `/lessons/${id}/move`, { delta }),
+  deleteLesson: (id: number) => request<void>("DELETE", `/lessons/${id}`),
 
   tools: (project?: number) => request<Tool[]>("GET", "/tools", undefined, project),
   createTool: (body: ToolInput) => request<Tool>("POST", "/tools", body),

@@ -1,49 +1,75 @@
 import { useEffect, useState } from "react";
+import { NavLink } from "react-router-dom";
 import { api, type Domain } from "../api";
 import { ErrorBox } from "../components/common";
 import { useConfirm } from "../components/ConfirmDialog";
 import { daysLabel, fmtDate, plural, todayISO } from "../format";
 import { useAction, useLoad, useStore } from "../store";
+import { Tools } from "./Tools";
 
 function GoalCard() {
   const { cert, bump, notify } = useStore();
   const { busy, error, run } = useAction();
+  const [code, setCode] = useState("");
+  const [name, setName] = useState("");
   const [examDate, setExamDate] = useState("");
   const [goal, setGoal] = useState(90);
   const [target, setTarget] = useState(80);
+  const [questions, setQuestions] = useState("");
+  const [minutes, setMinutes] = useState("");
 
   useEffect(() => {
     if (!cert) return;
+    setCode(cert.code);
+    setName(cert.name);
     setExamDate(cert.exam_date ?? "");
     setGoal(cert.daily_goal_minutes);
     setTarget(cert.target_score);
+    setQuestions(cert.exam_questions?.toString() ?? "");
+    setMinutes(cert.exam_minutes?.toString() ?? "");
   }, [cert]);
 
   if (!cert) return null;
   return (
     <div className="card stack">
       <div className="card-head">
-        <h2>Meta: {cert.code}</h2>
+        <h2>Proyecto y meta</h2>
+      </div>
+      <div className="row">
+        <label className="field">Nombre del proyecto<input maxLength={60} value={code} onChange={(e) => setCode(e.target.value)} /></label>
+        <label className="field">Certificación o curso (opcional)<input maxLength={120} value={name} onChange={(e) => setName(e.target.value)} /></label>
       </div>
       <div className="row">
         <label className="field">Fecha del examen<input type="date" value={examDate} onChange={(e) => setExamDate(e.target.value)} /></label>
         <label className="field">Meta diaria (minutos)<input type="number" min={0} value={goal} onChange={(e) => setGoal(Number(e.target.value))} /></label>
         <label className="field">Puntaje objetivo en simulacros (%)<input type="number" min={1} max={100} value={target} onChange={(e) => setTarget(Number(e.target.value))} /></label>
       </div>
+      <div className="row">
+        <label className="field pair">Preguntas del examen real<input type="number" min={1} value={questions} onChange={(e) => setQuestions(e.target.value)} /></label>
+        <label className="field pair">Minutos del examen real<input type="number" min={1} value={minutes} onChange={(e) => setMinutes(e.target.value)} /></label>
+      </div>
       <ErrorBox error={error} />
       <div className="row">
         <button
           className="primary"
-          disabled={busy}
+          disabled={busy || !code.trim()}
           onClick={() =>
             run(async () => {
-              await api.updateCertification({ exam_date: examDate || null, daily_goal_minutes: goal, target_score: target });
+              await api.updateProject(cert.id, {
+                code,
+                name,
+                exam_date: examDate || null,
+                daily_goal_minutes: goal,
+                target_score: target,
+                exam_questions: questions ? Number(questions) : null,
+                exam_minutes: minutes ? Number(minutes) : null,
+              });
               bump();
-              notify("Meta guardada");
+              notify("Cambios guardados");
             })
           }
         >
-          {busy ? "Guardando…" : "Guardar meta"}
+          {busy ? "Guardando…" : "Guardar cambios"}
         </button>
       </div>
     </div>
@@ -131,21 +157,25 @@ function DomainsCard() {
     <div className="card stack">
       <div className="card-head">
         <h2>Dominios</h2>
-        <span className={`badge ${Math.abs(sum - 100) < 0.05 ? "good" : "warn"}`}>
+        {cert.domains.length > 0 && <span className={`badge ${Math.abs(sum - 100) < 0.05 ? "good" : "warn"}`}>
           {Math.abs(sum - 100) < 0.05 ? "✓" : "▲"} Los pesos suman {sum} %
-        </span>
+        </span>}
       </div>
       <p className="small muted" style={{ margin: 0 }}>
-        Vienen con los dominios oficiales de la {cert.code}. Son los que salen en el desglose de los exámenes y al registrar
+        Las áreas que evalúa {cert.code}, con su peso en la nota. Son las que salen en el desglose de los exámenes y al registrar
         sesiones y preguntas. El peso se usa para la confianza ponderada.
       </p>
       <div className="stack" style={{ gap: 8 }}>
-        <div className="domain-row domain-head small muted">
-          <span>Código</span>
-          <span>Nombre</span>
-          <span>Peso</span>
-          <span />
-        </div>
+        {cert.domains.length === 0 ? (
+          <div className="empty">Este proyecto aún no tiene dominios. Copia los de la guía oficial del examen y agrégalos abajo.</div>
+        ) : (
+          <div className="domain-row domain-head small muted">
+            <span>Código</span>
+            <span>Nombre</span>
+            <span>Peso</span>
+            <span />
+          </div>
+        )}
         {cert.domains.map((d) => (
           <DomainRow key={`${d.id}-${d.code}-${d.name}-${d.weight}`} d={d} />
         ))}
@@ -188,7 +218,7 @@ function DeadlinesCard() {
     <div className="card stack">
       <h2>Fechas límite</h2>
       <p className="small muted" style={{ margin: 0 }}>
-        Las fechas que te cambian el plan: fin del acceso a Udemy, vencimiento del voucher, fin de la práctica…
+        Las fechas que te cambian el plan: fin del acceso a un curso, vencimiento de un voucher, fin de la práctica…
         Las herramientas con fecha de vencimiento también aparecen en el inicio.
       </p>
       {deadlines?.length ? (
@@ -233,7 +263,7 @@ function DeadlinesCard() {
         <div className="empty">Sin fechas todavía.</div>
       )}
       <div className="row" style={{ alignItems: "flex-end" }}>
-        <label className="field" style={{ flex: 2 }}>Qué pasa<input placeholder="Ej.: Termina el acceso a Udemy" value={label} onChange={(e) => setLabel(e.target.value)} /></label>
+        <label className="field" style={{ flex: 2 }}>Qué pasa<input placeholder="Ej.: Termina el acceso al curso" value={label} onChange={(e) => setLabel(e.target.value)} /></label>
         <label className="field">Fecha<input type="date" value={dueOn} onChange={(e) => setDueOn(e.target.value)} /></label>
         <button
           disabled={!label.trim() || !dueOn || busy}
@@ -254,10 +284,10 @@ function DeadlinesCard() {
   );
 }
 
-type Backup = { exported_at?: string; study_sessions?: unknown[]; exams?: unknown[]; mistakes?: unknown[] };
+type Backup = { exported_at?: string; certifications?: unknown[]; study_sessions?: unknown[]; exams?: unknown[]; mistakes?: unknown[] };
 
 function BackupCard() {
-  const { bump } = useStore();
+  const { bump, notify } = useStore();
   const confirm = useConfirm();
   const [msg, setMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -266,7 +296,7 @@ function BackupCard() {
     <div className="card stack">
       <h2>Respaldo</h2>
       <p className="small muted" style={{ margin: 0 }}>
-        Descarga todo en un JSON. Sirve como copia de seguridad y para pasar tus datos a la versión en la nube.
+        Descarga todos tus proyectos en un JSON. Sirve como copia de seguridad y para pasar tus datos a la versión en la nube.
       </p>
       <div className="row">
         <button className="primary" onClick={() => (window.location.href = "/api/data/export")}>
@@ -299,10 +329,11 @@ function BackupCard() {
                       <p>
                         <strong>{file.name}</strong>
                         {payload.exported_at ? <>, exportado el {fmtDate(payload.exported_at, { day: "numeric", month: "long", year: "numeric" })}</> : null}, trae{" "}
+                        {plural(count(payload.certifications), "proyecto", "proyectos")}:{" "}
                         {plural(count(payload.study_sessions), "sesión", "sesiones")}, {plural(count(payload.exams), "examen", "exámenes")} y{" "}
                         {plural(count(payload.mistakes), "pregunta", "preguntas")}.
                       </p>
-                      <p>Todo lo que tienes ahora se borra y se cambia por eso. Si no tienes un respaldo reciente, descárgalo antes.</p>
+                      <p>Todo lo que tienes ahora, en todos los proyectos, se borra y se cambia por eso. Si no tienes un respaldo reciente, descárgalo antes.</p>
                     </>
                   ),
                   confirmLabel: "Reemplazar datos",
@@ -314,6 +345,7 @@ function BackupCard() {
                 setMsg(
                   `Restaurado: ${plural(res.imported.study_sessions, "sesión", "sesiones")}, ${plural(res.imported.exams, "examen", "exámenes")} y ${plural(res.imported.mistakes, "pregunta", "preguntas")}.`,
                 );
+                notify("Respaldo restaurado");
                 bump();
               } catch (err) {
                 setMsg(null);
@@ -329,19 +361,30 @@ function BackupCard() {
   );
 }
 
-export function Settings() {
+export function Settings({ tab = "general" }: { tab?: "general" | "herramientas" }) {
+  const { cert } = useStore();
   return (
     <div className="stack" style={{ gap: 16 }}>
-      <div className="page-head">
+      <div className="page-head settings-head">
         <div>
           <h1>Ajustes</h1>
-          <p className="muted">Meta, dominios, fechas y respaldo.</p>
+          <p className="muted">Lo que configuras de {cert?.code}. El respaldo incluye todos los proyectos.</p>
         </div>
       </div>
-      <GoalCard />
-      <DomainsCard />
-      <DeadlinesCard />
-      <BackupCard />
+      <nav className="tabs" aria-label="Ajustes">
+        <NavLink to="/ajustes" end>General</NavLink>
+        <NavLink to="/ajustes/herramientas">Herramientas</NavLink>
+      </nav>
+      {tab === "herramientas" ? (
+        <Tools />
+      ) : (
+        <>
+          <GoalCard />
+          <DomainsCard />
+          <DeadlinesCard />
+          <BackupCard />
+        </>
+      )}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { api, KIND_LABEL, KINDS, type ByKind } from "../api";
-import { DailyChart } from "../components/DailyChart";
+import { WeekChart } from "../components/DailyChart";
 import { ErrorBox, KIND_COLOR } from "../components/common";
 import { TargetBadge } from "../components/ConfidenceBars";
 import { daysLabel, fmtClock, fmtDate, fmtHours, fmtMinutes, fmtPct, fmtTrend } from "../format";
@@ -89,22 +89,25 @@ function ReadinessTrack({ value, target, trend }: { value: number | null; target
   );
 }
 
-/** Últimos 14 días: cuadro lleno si estudiaste ese día. Muestra la racha de un vistazo. */
-function StreakDays({ days }: { days: ({ date: string } & ByKind)[] }) {
-  const last = days.slice(-14);
+const STREAK_CELLS = 14;
+
+/** La racha se llena de izquierda a derecha, un cuadro por día. El marcado es hoy. */
+function StreakDays({ current, studiedToday }: { current: number; studiedToday: boolean }) {
+  // Si hoy falta, va justo después de lo ya ganado: es el siguiente cuadro por llenar.
+  const todayCell = Math.min(studiedToday ? current - 1 : current, STREAK_CELLS - 1);
+  const filled = studiedToday ? todayCell + 1 : todayCell;
   return (
     <div className="streak-days stat-foot" aria-hidden>
-      {last.map((d) => {
-        const min = KINDS.reduce((a, k) => a + d[k], 0);
-        return <span key={d.date} className={min > 0 ? "on" : undefined} title={`${fmtDate(d.date, { day: "numeric", month: "short" })}: ${fmtMinutes(min)}`} />;
-      })}
+      {Array.from({ length: STREAK_CELLS }, (_, i) => (
+        <span key={i} className={`${i < filled ? "on" : ""} ${i === todayCell ? "today" : ""}`} title={i === todayCell ? "Hoy" : undefined} />
+      ))}
     </div>
   );
 }
 
 export function Dashboard() {
   const { data: d, error } = useLoad(api.dashboard);
-  const { active } = useStore();
+  const { active, cert, projects } = useStore();
   const elapsed = useElapsed();
 
   if (error) return <ErrorBox error={error} />;
@@ -141,7 +144,10 @@ export function Dashboard() {
         <Link to="/sesiones" className="card row spread" style={{ textDecoration: "none", color: "inherit" }}>
           <span className="row">
             <span className={`dot ${active.is_paused ? "paused" : ""}`} />
-            <strong>{active.is_paused ? "Sesión en pausa" : "Sesión en curso"}</strong>
+            <strong>
+              {active.is_paused ? "Sesión en pausa" : "Sesión en curso"}
+              {active.certification_id !== cert?.id && ` en ${projects.find((p) => p.id === active.certification_id)?.code}`}
+            </strong>
             <span className="muted">{active.topic || "Sin tema"}</span>
           </span>
           <span className="num" style={{ fontSize: "1.3rem", fontWeight: 700 }}>{fmtClock(elapsed)}</span>
@@ -173,17 +179,13 @@ export function Dashboard() {
           <div className="stat-label">Racha</div>
           <div className="stat-value num">{d.streak.current} {d.streak.current === 1 ? "día" : "días"}</div>
           <div className="stat-sub">Mejor racha: {d.streak.best}</div>
-          <StreakDays days={d.daily} />
+          <StreakDays current={d.streak.current} studiedToday={d.today_minutes.minutes > 0} />
         </div>
       </div>
 
       <div className="grid cols-3">
         <div className="card span-2">
-          <div className="card-head">
-            <h2>Últimos 30 días</h2>
-            <span className="small muted">minutos por día</span>
-          </div>
-          <DailyChart days={d.daily} goal={goal} />
+          <WeekChart initial={d.daily.slice(-7)} goal={goal} />
         </div>
         <div className="card">
           <div className="card-head"><h2>Teoría vs. práctica</h2></div>
@@ -237,7 +239,7 @@ export function Dashboard() {
             <Link to="/ajustes" className="small">Editar</Link>
           </div>
           {d.upcoming.length === 0 ? (
-            <div className="empty">Agrega en Ajustes el fin de Udemy, el vencimiento del voucher, etc.</div>
+            <div className="empty">Agrega en Ajustes las fechas que te cambian el plan, como el fin de un curso.</div>
           ) : (
             <table>
               <tbody>

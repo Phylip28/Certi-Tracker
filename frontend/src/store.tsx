@@ -1,8 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { api, type Certification, type StudySession, type Tool } from "./api";
+import { api, getProjectId, setProjectId, type Project, type StudySession, type Tool } from "./api";
 
 interface Store {
-  cert: Certification | null;
+  /** Proyecto abierto (con sus dominios). Todo lo demás que se ve es de él. */
+  cert: Project | null;
+  projects: Project[];
+  /** Abre otro proyecto. Devuelve false si no se pudo y sigue abierto el de antes. */
+  switchProject: (id: number) => Promise<boolean>;
   tools: Tool[];
   active: StudySession | null;
   /** Momento (ms) en que se leyó `active`, para que el reloj avance sin pedir al servidor. */
@@ -20,7 +24,8 @@ interface Store {
 const Ctx = createContext<Store | null>(null);
 
 export function StoreProvider({ children }: { children: ReactNode }) {
-  const [cert, setCert] = useState<Certification | null>(null);
+  const [cert, setCert] = useState<Project | null>(null);
+  const [projects, setProjects] = useState<Project[]>([]);
   const [tools, setTools] = useState<Tool[]>([]);
   const [active, setActiveState] = useState<StudySession | null>(null);
   const [activeFetchedAt, setFetchedAt] = useState(Date.now());
@@ -42,19 +47,53 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return () => clearTimeout(t);
   }, [toast]);
 
+  // Proyecto que se quiere abierto, y número de carga: si se pide otra mientras una está en
+  // camino, solo cuenta la última.
+  const wanted = useRef(getProjectId());
+  const loads = useRef(0);
+  const load = useCallback(async (): Promise<boolean> => {
+    const mine = ++loads.current;
+    try {
+      const all = await api.projects();
+      // El de esta pestaña pudo borrarse desde otra o al restaurar un respaldo.
+      const next = all.find((p) => p.id === wanted.current) ?? all.find((p) => p.is_active) ?? all[0];
+      const [t, a] = await Promise.all([api.tools(next.id), api.activeSession()]);
+      if (mine !== loads.current) return true;
+      // Todo cambia junto: nunca quedan en pantalla datos de un proyecto con el id de otro.
+      wanted.current = next.id;
+      setProjectId(next.id);
+      setProjects(all);
+      setCert(next);
+      setTools(t);
+      setActive(a);
+      setError(null);
+      return true;
+    } catch (e) {
+      if (mine === loads.current) {
+        wanted.current = getProjectId();
+        setError((e as Error).message);
+      }
+      return false;
+    }
+  }, [setActive]);
+
   useEffect(() => {
-    Promise.all([api.certification(), api.tools(), api.activeSession()])
-      .then(([c, t, a]) => {
-        setCert(c);
-        setTools(t);
-        setActive(a);
-        setError(null);
-      })
-      .catch((e) => setError(e.message));
-  }, [version, setActive]);
+    load();
+  }, [version, load]);
+
+  const switchProject = useCallback(
+    async (id: number) => {
+      wanted.current = id;
+      const ok = await load();
+      // Solo sirve para recordar cuál mostrar la próxima vez: si falla, no hay nada que deshacer.
+      if (ok && getProjectId() === id) api.activateProject(id).catch(() => {});
+      return ok;
+    },
+    [load],
+  );
 
   return (
-    <Ctx.Provider value={{ cert, tools, active, activeFetchedAt, version, bump, setActive, error, toast, notify }}>
+    <Ctx.Provider value={{ cert, projects, switchProject, tools, active, activeFetchedAt, version, bump, setActive, error, toast, notify }}>
       {children}
     </Ctx.Provider>
   );

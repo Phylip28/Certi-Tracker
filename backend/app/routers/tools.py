@@ -6,7 +6,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.db import get_db
-from app.deps import get_or_404
+from app.deps import CurrentProject, get_or_404
 from app.models import StudySession, Tool
 from app.schemas import ToolIn, ToolOut
 from app.services.sessions import duration_minutes
@@ -22,13 +22,14 @@ def _with_minutes(db: Session, tools: list[Tool]) -> list[ToolOut]:
 
 
 @router.get("", response_model=list[ToolOut])
-def list_tools(db: Session = Depends(get_db)):
-    return _with_minutes(db, list(db.scalars(select(Tool).order_by(Tool.is_active.desc(), Tool.id))))
+def list_tools(project: CurrentProject, db: Session = Depends(get_db)):
+    q = select(Tool).where(Tool.certification_id == project.id).order_by(Tool.is_active.desc(), Tool.id)
+    return _with_minutes(db, list(db.scalars(q)))
 
 
 @router.post("", response_model=ToolOut, status_code=201)
-def create_tool(body: ToolIn, db: Session = Depends(get_db)):
-    tool = Tool(**body.model_dump())
+def create_tool(body: ToolIn, project: CurrentProject, db: Session = Depends(get_db)):
+    tool = Tool(certification_id=project.id, **body.model_dump())
     db.add(tool)
     try:
         db.commit()
@@ -39,8 +40,8 @@ def create_tool(body: ToolIn, db: Session = Depends(get_db)):
 
 
 @router.put("/{tool_id}", response_model=ToolOut)
-def update_tool(tool_id: int, body: ToolIn, db: Session = Depends(get_db)):
-    tool = get_or_404(db, Tool, tool_id, "Herramienta")
+def update_tool(tool_id: int, body: ToolIn, project: CurrentProject, db: Session = Depends(get_db)):
+    tool = get_or_404(db, project, Tool, tool_id, "Herramienta")
     for key, value in body.model_dump().items():
         setattr(tool, key, value)
     try:
@@ -52,8 +53,8 @@ def update_tool(tool_id: int, body: ToolIn, db: Session = Depends(get_db)):
 
 
 @router.delete("/{tool_id}", status_code=204)
-def delete_tool(tool_id: int, db: Session = Depends(get_db)):
+def delete_tool(tool_id: int, project: CurrentProject, db: Session = Depends(get_db)):
     """Las sesiones y exámenes que la usaban quedan sin herramienta, no se borran."""
-    tool = get_or_404(db, Tool, tool_id, "Herramienta")
+    tool = get_or_404(db, project, Tool, tool_id, "Herramienta")
     db.delete(tool)
     db.commit()

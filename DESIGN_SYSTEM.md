@@ -96,6 +96,8 @@ no se usan como color de una serie.
 - Movimiento: `--dur-1` (140 ms) para responder a una acción (hover, clic), `--dur-2` (260 ms) para revelar;
   ambos con `--ease`. La única animación sin acción del usuario es el llenado de la pista de preparación al
   entrar al inicio. `prefers-reduced-motion` las apaga todas.
+- Racha: los cuadros se llenan de izquierda a derecha y el marcado es hoy.
+- Gráfica por día: 7 barras a la vez. Las flechas recorren tramos de 7 días y el rótulo dice cuál se ve y su total.
 - Métricas: van en una sola franja (`.card.stat-strip`) dividida con líneas finas, no en tarjetas sueltas.
 - Sombras: `--shadow-1` en las tarjetas y `--shadow-2` en los elementos flotantes (tooltips).
   En modo oscuro las tarjetas no llevan sombra.
@@ -105,6 +107,12 @@ no se usan como color de una serie.
 El bloque de marca del inicio no es una cifra suelta: muestra la preparación sobre una pista de
 0 a 100 %, con el puntaje objetivo marcado como una línea vertical. Lo que se lee es cuánto falta
 ("faltan 6 puntos"). Es el único elemento llamativo de la app; el resto se mantiene sobrio.
+
+## Navegación
+
+La barra lateral lleva solo lo que se usa a diario: Inicio, Sesiones, Exámenes y Errores. Lo que se
+configura de vez en cuando (Ajustes, con Herramientas como pestaña) y el modo oscuro van al pie.
+Antes de sumar una quinta sección, revisa si cabe dentro de una que ya existe.
 
 ## Interacción
 
@@ -136,6 +144,9 @@ El bloque de marca del inicio no es una cifra suelta: muestra la preparación so
 | `.chip` | Filtros que se activan y desactivan |
 | `.progress` | Barras de avance |
 | `.readiness` | Pista de preparación con la línea de aprobación |
+| `.switcher` | Selector de proyecto: arriba de la navegación, porque decide qué datos muestra todo lo demás. Se cierra con Esc o al salir |
+| `.tabs` | Pestañas dentro de una página (Ajustes: General y Herramientas). Son enlaces, cada una con su dirección |
+| `.project-row` | Fila de la lista de proyectos, con la preparación y su línea de aprobación |
 | `.toast` | Confirmación breve tras una acción |
 | `.modal` / `button.destructive` | Modal de confirmación / acción destructiva con relleno rojo |
 
@@ -150,9 +161,9 @@ hay destello. La lógica está en `src/theme.ts`.
 
 | Ancho | Qué cambia |
 |---|---|
-| ≤ 1100 px | Métricas de 4 en 2 columnas; las acciones de cada examen bajan a su propia línea |
-| ≤ 900 px | La barra lateral pasa a ser una barra superior fija, con la navegación deslizable; las grillas pasan a 1 columna |
-| ≤ 600 px | Formularios a lo ancho (con pares cortos lado a lado), exámenes y sesiones apilados como tarjetas, herramientas 2 por fila, preguntas en una sola línea |
+| ≤ 1100 px | Métricas de 4 en 2 columnas; filas de proyecto en 2 columnas; las acciones de cada examen bajan a su propia línea |
+| ≤ 900 px | La barra lateral pasa a ser una barra superior fija, con Ajustes y el modo oscuro como íconos; las grillas pasan a 1 columna |
+| ≤ 600 px | Las cuatro secciones con el nombre bajo el ícono, sin deslizar; formularios a lo ancho (con pares cortos lado a lado), exámenes y sesiones apilados como tarjetas, herramientas 2 por fila, preguntas en una sola línea |
 
 Las gráficas se dibujan al ancho real de su contenedor (`useWidth`), así el texto conserva
 siempre su tamaño. En pantallas táctiles las acciones que en escritorio aparecen al pasar el

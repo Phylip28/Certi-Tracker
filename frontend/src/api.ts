@@ -18,14 +18,44 @@ export interface Domain {
   position: number;
 }
 
-export interface Certification {
+/** Lo que preparas (una certificación, un curso…), con sus propios datos. */
+export interface Project {
   id: number;
+  /** Nombre del proyecto, lo elige el usuario. */
   code: string;
+  /** Certificación o curso; puede ir vacío. */
   name: string;
   exam_date: string | null;
   target_score: number;
   daily_goal_minutes: number;
+  /** Formato del examen real; null si no se sabe. */
+  exam_questions: number | null;
+  exam_minutes: number | null;
+  /** El último abierto: se muestra al entrar. */
+  is_active: boolean;
   domains: Domain[];
+  days_to_exam: number | null;
+  minutes: number;
+  sessions_count: number;
+  exams_count: number;
+  questions_count: number;
+  readiness: number | null;
+}
+
+export type ProjectUpdate = Partial<
+  Pick<Project, "code" | "name" | "exam_date" | "target_score" | "daily_goal_minutes" | "exam_questions" | "exam_minutes">
+>;
+
+export type DomainInput = { name: string; weight: number };
+
+/** Rellena el formulario de un proyecto nuevo; todo se puede cambiar. */
+export interface ProjectTemplate {
+  provider: string;
+  code: string;
+  name: string;
+  exam_questions: number | null;
+  exam_minutes: number | null;
+  domains: DomainInput[];
 }
 
 export interface Tool {
@@ -45,6 +75,8 @@ export type ToolInput = Omit<Tool, "id" | "minutes">;
 
 export interface StudySession {
   id: number;
+  /** Proyecto. El temporizador es uno solo y puede ser de otro distinto al abierto. */
+  certification_id: number;
   started_at: string;
   ended_at: string | null;
   paused_at: string | null;
@@ -155,6 +187,8 @@ export interface Deadline {
 
 export type ByKind = Record<Kind, number>;
 
+export type Day = { date: string } & ByKind;
+
 export interface Dashboard {
   today: string;
   certification: {
@@ -169,7 +203,7 @@ export interface Dashboard {
   week: { by_kind: ByKind; minutes: number; start: string };
   today_minutes: { by_kind: ByKind; minutes: number };
   streak: { current: number; best: number };
-  daily: ({ date: string } & ByKind)[];
+  daily: Day[];
   by_domain: { domain_id: number | null; code: string; name: string; minutes: number }[];
   upcoming: { label: string; due_on: string; days_left: number; source: "deadline" | "tool" }[];
   reviews_due: number;
@@ -198,6 +232,9 @@ const FIELD_LABEL: Record<string, string> = {
   daily_goal_minutes: "Meta diaria",
   weight: "Peso",
   name: "Nombre",
+  code: "Nombre del proyecto",
+  exam_questions: "Preguntas del examen real",
+  exam_minutes: "Minutos del examen real",
   label: "Descripción",
   question: "Pregunta",
   question_number: "Número de pregunta",
@@ -245,12 +282,29 @@ export function validationMessage(d: PydanticError): string {
   }
 }
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+/*
+ * Proyecto abierto en esta pestaña. Va en cada petición (X-Project-Id), así dos pestañas con
+ * proyectos distintos no se pisan. En sessionStorage sobrevive a recargar; al abrir la app de
+ * nuevo manda el último que se abrió, que guarda el servidor.
+ */
+const PROJECT_KEY = "certi-project";
+let projectId: number | null = Number(sessionStorage.getItem(PROJECT_KEY)) || null;
+
+export const getProjectId = () => projectId;
+export function setProjectId(id: number) {
+  projectId = id;
+  sessionStorage.setItem(PROJECT_KEY, String(id));
+}
+
+async function request<T>(method: string, path: string, body?: unknown, project = projectId): Promise<T> {
+  const headers: Record<string, string> = {};
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  if (project != null) headers["X-Project-Id"] = String(project);
   let res: Response;
   try {
     res = await fetch(`/api${path}`, {
       method,
-      headers: body !== undefined ? { "Content-Type": "application/json" } : undefined,
+      headers,
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
   } catch {
@@ -271,16 +325,20 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 }
 
 export const api = {
-  certification: () => request<Certification>("GET", "/certification"),
-  updateCertification: (body: Partial<Omit<Certification, "id" | "code" | "domains">>) =>
-    request<Certification>("PATCH", "/certification", body),
+  projects: () => request<Project[]>("GET", "/projects"),
+  projectTemplates: () => request<ProjectTemplate[]>("GET", "/projects/templates"),
+  createProject: (body: Pick<Project, "code" | "name" | "exam_date" | "exam_questions" | "exam_minutes"> & { domains: DomainInput[]; copy_tools_from: number | null }) =>
+    request<Project>("POST", "/projects", body),
+  updateProject: (id: number, body: ProjectUpdate) => request<Project>("PATCH", `/projects/${id}`, body),
+  activateProject: (id: number) => request<void>("POST", `/projects/${id}/activate`),
+  deleteProject: (id: number) => request<void>("DELETE", `/projects/${id}`),
 
   createDomain: (body: { name: string; code?: string | null; weight: number }) => request<Domain>("POST", "/domains", body),
   updateDomain: (id: number, body: { name: string; code?: string | null; weight: number }) =>
     request<Domain>("PUT", `/domains/${id}`, body),
   deleteDomain: (id: number) => request<void>("DELETE", `/domains/${id}`),
 
-  tools: () => request<Tool[]>("GET", "/tools"),
+  tools: (project?: number) => request<Tool[]>("GET", "/tools", undefined, project),
   createTool: (body: ToolInput) => request<Tool>("POST", "/tools", body),
   updateTool: (id: number, body: ToolInput) => request<Tool>("PUT", `/tools/${id}`, body),
   deleteTool: (id: number) => request<void>("DELETE", `/tools/${id}`),
@@ -335,6 +393,8 @@ export const api = {
   createDeadline: (body: Omit<Deadline, "id">) => request<Deadline>("POST", "/deadlines", body),
   deleteDeadline: (id: number) => request<void>("DELETE", `/deadlines/${id}`),
 
+  /** Minutos por día en un tramo de 7 días; `back` = cuántos tramos hacia atrás. */
+  week: (back: number) => request<{ days: Day[]; has_older: boolean }>("GET", `/stats/week?back=${back}`),
   dashboard: () => request<Dashboard>("GET", "/stats/dashboard"),
 
   importData: (payload: unknown) =>

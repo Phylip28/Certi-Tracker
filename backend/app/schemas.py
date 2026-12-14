@@ -1,7 +1,7 @@
 from datetime import date, datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 Kind = Literal["teoria", "practica", "evaluacion"]
 QuestionStatus = Literal["fallada", "dudosa"]
@@ -11,7 +11,7 @@ class ORM(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
-# --- Certificación y dominios -------------------------------------------------
+# --- Proyectos y dominios -------------------------------------------------
 
 
 class DomainOut(ORM):
@@ -28,21 +28,72 @@ class DomainIn(BaseModel):
     weight: float = Field(0, ge=0, le=1)  # 0.30 = 30 %
 
 
-class CertificationOut(ORM):
+class ProjectOut(ORM):
     id: int
     code: str
     name: str
     exam_date: date | None
     target_score: int
     daily_goal_minutes: int
+    exam_questions: int | None
+    exam_minutes: int | None
+    is_active: bool
     domains: list[DomainOut]
+    # Resumen, para la lista de proyectos.
+    days_to_exam: int | None = None
+    minutes: float = 0
+    sessions_count: int = 0
+    exams_count: int = 0
+    questions_count: int = 0
+    readiness: float | None = None
 
 
-class CertificationUpdate(BaseModel):
-    name: str | None = None
+class ProjectIn(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    code: str = Field(min_length=1, max_length=60)  # nombre del proyecto
+    name: str = Field("", max_length=120)  # certificación o curso
+    exam_date: date | None = None
+    exam_questions: int | None = Field(None, ge=1, le=1000)
+    exam_minutes: int | None = Field(None, ge=1, le=24 * 60)
+    domains: list[DomainIn] = Field([], max_length=50)
+    copy_tools_from: int | None = None  # proyecto del que se copian las herramientas activas
+
+
+class ProjectUpdate(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    code: str | None = Field(None, min_length=1, max_length=60)
+    name: str | None = Field(None, max_length=120)
     exam_date: date | None = None
     target_score: int | None = Field(None, ge=1, le=100)
     daily_goal_minutes: int | None = Field(None, ge=0, le=24 * 60)
+    exam_questions: int | None = Field(None, ge=1, le=1000)
+    exam_minutes: int | None = Field(None, ge=1, le=24 * 60)
+
+    @field_validator("code", "name", "target_score", "daily_goal_minutes")
+    @classmethod
+    def _not_null(cls, v):
+        # Se pueden omitir, pero no borrar. (No corre sobre los valores por defecto.)
+        if v is None:
+            raise ValueError("Este dato no puede quedar vacío")
+        return v
+
+
+class TemplateDomain(BaseModel):
+    name: str
+    weight: float
+
+
+class TemplateOut(BaseModel):
+    """Punto de partida para el formulario: nada de esto queda atado al proyecto."""
+
+    provider: str
+    code: str
+    name: str
+    exam_questions: int | None
+    exam_minutes: int | None
+    domains: list[TemplateDomain]
 
 
 # --- Herramientas ---------------------------------------------------------------
@@ -111,6 +162,7 @@ class SessionStop(BaseModel):
 
 class SessionOut(ORM):
     id: int
+    certification_id: int  # el temporizador es uno solo: puede ser de otro proyecto
     started_at: datetime
     ended_at: datetime | None
     paused_at: datetime | None

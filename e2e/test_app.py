@@ -7,7 +7,7 @@ from playwright.sync_api import Page, expect
 
 from conftest import BASE_URL, goto, today
 
-PAGES = ["/", "/sesiones", "/examenes", "/errores", "/herramientas", "/ajustes"]
+PAGES = ["/", "/sesiones", "/examenes", "/errores", "/ajustes", "/ajustes/herramientas", "/proyectos"]
 
 
 @pytest.mark.parametrize("width", [1366, 390])
@@ -68,7 +68,7 @@ def test_errores_de_validacion_en_espanol(page: Page):
 
     goto(page, "/ajustes")
     page.get_by_label("Puntaje objetivo en simulacros (%)").fill("0")
-    page.get_by_role("button", name="Guardar meta").click()
+    page.get_by_role("button", name="Guardar cambios").click()
     expect(page.locator(".error")).to_have_text("Puntaje objetivo: el mínimo es 1.")
 
 
@@ -135,8 +135,21 @@ def test_repaso_con_teclado(page: Page, api, reset, baseline):
     expect(page.locator(".nav .count")).to_have_count(0)
 
 
+def test_navegacion_corta_y_ajustes_aparte(page: Page):
+    page.set_viewport_size({"width": 360, "height": 780})
+    goto(page, "/")
+    nav = page.get_by_role("navigation", name="Secciones")
+    expect(nav.get_by_role("link")).to_have_count(4)
+    assert nav.evaluate("e => e.scrollWidth - e.clientWidth") <= 0, "las secciones deben caber sin deslizar"
+    page.locator(".sidebar").get_by_role("link", name="Ajustes").click()
+    page.get_by_role("navigation", name="Ajustes").get_by_role("link", name="Herramientas").click()
+    expect(page.get_by_role("heading", name="Herramientas")).to_be_visible()
+    goto(page, "/herramientas")  # la dirección de antes sigue sirviendo
+    expect(page).to_have_url(re.compile("/ajustes/herramientas$"))
+
+
 def test_herramientas_se_abren_con_teclado(page: Page):
-    goto(page, "/herramientas")
+    goto(page, "/ajustes/herramientas")
     first = page.locator(".tool-open").first
     name = first.inner_text().strip()
     first.focus()
@@ -266,7 +279,7 @@ def test_restaurar_muestra_que_trae_el_respaldo(page: Page, api, reset, tmp_path
     goto(page, "/ajustes")
     page.locator("input[type=file]").set_input_files(str(f))
     modal = page.get_by_role("dialog", name="¿Reemplazar todos tus datos?")
-    expect(modal).to_contain_text("1 sesión, 0 exámenes y 0 preguntas")
+    expect(modal).to_contain_text("1 proyecto: 1 sesión, 0 exámenes y 0 preguntas")
     modal.get_by_role("button", name="Cancelar").click()
     assert api.get("/sessions") == [], "cancelar no restaura nada"
 
@@ -274,3 +287,217 @@ def test_restaurar_muestra_que_trae_el_respaldo(page: Page, api, reset, tmp_path
     modal.get_by_role("button", name="Reemplazar datos").click()
     expect(page.locator(".note")).to_contain_text("Restaurado: 1 sesión")
     assert len(api.get("/sessions")) == 1
+
+
+# --- Proyectos ---------------------------------------------------------------------
+
+
+def _switcher(page: Page):
+    return page.get_by_role("button", name=re.compile("Cambiar de proyecto"))
+
+
+def _switch(page: Page, code: str) -> None:
+    _switcher(page).click()
+    page.get_by_role("group", name="Proyectos").get_by_role("button", name=re.compile(f"^{code}")).click()
+    expect(_switcher(page)).to_contain_text(code)
+
+
+def _new_project(api, code="DOP-C02", **extra) -> dict:
+    return api.post("/projects", {"code": code, "domains": [{"name": "Automatización", "weight": 1}], **extra})
+
+
+def test_crear_proyecto_y_separar_datos(page: Page, api, reset):
+    reset(study_sessions=[_session(today())])
+    goto(page, "/")
+    _switcher(page).click()
+    page.get_by_role("link", name="+ Nuevo proyecto").click()
+    page.get_by_label("Plantilla (opcional)").select_option("DOP-C02")
+    expect(page.get_by_label("Nombre del proyecto")).to_have_value("DOP-C02")  # sugerido, se puede cambiar
+    expect(page.get_by_text("6 temas; los pesos suman 100 %")).to_be_visible()
+    page.get_by_label("Herramientas").select_option(label="Copiar las de SAA-C03")
+    page.get_by_role("button", name="Crear proyecto").click()
+
+    # Queda abierto el nuevo, en su inicio y vacío.
+    expect(page.locator(".toast")).to_contain_text("Proyecto creado")
+    expect(page.locator(".hero .goal")).to_have_text("DOP-C02")
+    expect(page.locator(".stat-strip")).to_contain_text("0 sesiones")
+    expect(page).to_have_title("Inicio · DOP-C02 · Certi-Tracker")
+
+    # Sus herramientas se copiaron y sus dominios son los suyos.
+    goto(page, "/sesiones")
+    expect(page.get_by_text("Aún no hay sesiones")).to_be_visible()
+    expect(page.get_by_label("Dominio").locator("option")).to_have_count(7)
+    expect(page.get_by_label(re.compile("^Herramienta")).locator("option")).to_have_count(9)
+
+    # Al cambiar se queda en la misma sección, con los datos del otro.
+    _switch(page, "SAA-C03")
+    expect(page.locator("tr", has_text="VPC")).to_be_visible()
+    expect(page).to_have_url(re.compile("/sesiones$"))
+
+
+def test_proyecto_abierto_se_recuerda(page: Page, api, browser):
+    _new_project(api)
+    goto(page, "/")
+    _switch(page, "DOP-C02")
+    page.wait_for_load_state("networkidle")
+    page.reload()
+    expect(_switcher(page)).to_contain_text("DOP-C02")
+    ctx = browser.new_context()
+    other = ctx.new_page()
+    goto(other, "/")
+    expect(_switcher(other)).to_contain_text("DOP-C02")
+
+    # Cambiar en una pestaña no mueve a la otra, ni siquiera al guardar.
+    _switch(other, "SAA-C03")
+    other.wait_for_load_state("networkidle")
+    goto(page, "/errores")
+    page.get_by_role("button", name="+ Anotar pregunta").click()
+    page.get_by_label("Pregunta", exact=True).fill("Blue/green en ECS")
+    page.get_by_role("button", name="Guardar", exact=True).click()
+    expect(page.locator(".qrow")).to_have_count(1)
+    goto(other, "/errores")
+    expect(other.locator(".qrow")).to_have_count(0)
+    ctx.close()
+
+
+def test_temporizador_de_otro_proyecto(page: Page, api):
+    _new_project(api)
+    goto(page, "/sesiones")
+    page.get_by_role("button", name="Iniciar temporizador").click()
+    expect(page.get_by_text("Estudiando")).to_be_visible()
+    _switch(page, "DOP-C02")
+    expect(page.get_by_text("Estudiando en SAA-C03")).to_be_visible()
+    expect(page.locator(".nav .timer-pill")).to_be_visible()
+    page.get_by_role("button", name="Ir a SAA-C03").click()
+    page.get_by_role("button", name="Terminar y guardar").click()
+    expect(page.locator(".toast")).to_contain_text("Sesión guardada")
+
+
+def test_selector_de_proyecto_con_teclado(page: Page, api):
+    _new_project(api)
+    goto(page, "/")
+    _switcher(page).focus()
+    page.keyboard.press("Enter")
+    menu = page.get_by_role("group", name="Proyectos")
+    expect(menu.get_by_role("button", name=re.compile("^SAA-C03"))).to_be_focused()
+    page.keyboard.press("Escape")
+    expect(menu).to_have_count(0)
+    expect(_switcher(page)).to_be_focused()
+    page.keyboard.press("Enter")
+    page.keyboard.press("Tab")
+    page.keyboard.press("Enter")
+    expect(_switcher(page)).to_contain_text("DOP-C02")
+    _switcher(page).click()
+    page.locator(".hero").click()
+    expect(menu).to_have_count(0)
+
+
+def test_editar_y_borrar_proyecto(page: Page, api):
+    _new_project(api)
+    goto(page, "/proyectos")
+    expect(page.locator(".project-row")).to_have_count(2)
+    page.get_by_role("button", name="Editar DOP-C02").click()
+    page.get_by_label("Nombre del proyecto").fill("saa-c03")
+    page.get_by_role("button", name="Guardar cambios").click()
+    expect(page.locator(".error")).to_have_text("Ya tienes un proyecto llamado «SAA-C03»")
+    page.get_by_label("Nombre del proyecto").fill("DevOps")
+    page.get_by_role("button", name="Guardar cambios").click()
+    expect(page.locator(".project-row", has_text="DevOps")).to_be_visible()
+
+    # Borrar el proyecto abierto deja abierto el que queda.
+    _switch(page, "DevOps")
+    page.get_by_role("button", name="Borrar DevOps").click()
+    modal = page.get_by_role("dialog", name="¿Borrar el proyecto DevOps?")
+    expect(modal).to_contain_text("0 sesiones")
+    modal.get_by_role("button", name="Borrar proyecto").click()
+    expect(page.locator(".toast")).to_contain_text("Proyecto borrado")
+    expect(_switcher(page)).to_contain_text("SAA-C03")
+    expect(page.locator(".project-row")).to_have_count(1)
+    # El último no se puede borrar.
+    expect(page.get_by_role("button", name=re.compile("^Borrar"))).to_have_count(0)
+
+
+def test_proyecto_con_nombre_y_temas_propios(page: Page, api):
+    goto(page, "/proyectos?nuevo")
+    nombre = "Inglés C1 para la entrevista de marzo"
+    page.get_by_label("Nombre del proyecto").fill(nombre)
+    # Una plantilla rellena lo vacío, pero no pisa el nombre; al quitarla se va lo que trajo.
+    page.get_by_label("Plantilla (opcional)").select_option("CKA")
+    expect(page.get_by_label("Nombre del proyecto")).to_have_value(nombre)
+    expect(page.get_by_text("5 temas; los pesos suman 100 %")).to_be_visible()
+    page.get_by_label("Plantilla (opcional)").select_option("")
+    temas = page.get_by_label("Temas o dominios (opcional)")
+    expect(temas).to_have_value("")
+    temas.fill("Comprensión oral 25 %\nEscritura: 37,5%\nGramática B2-C1")
+    page.get_by_role("button", name="Crear proyecto").click()
+    expect(page.locator(".hero .goal")).to_have_text(nombre)
+    project = api.get("/projects")[1]
+    assert [(d["name"], d["weight"]) for d in project["domains"]] == [
+        ("Comprensión oral", 0.25), ("Escritura", 0.375), ("Gramática B2-C1", 0)]
+
+    # Un nombre largo cabe en todas las páginas, también en móvil.
+    for width in (1366, 390):
+        page.set_viewport_size({"width": width, "height": 860})
+        for path in PAGES:
+            goto(page, path)
+            assert page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 0, path
+
+    # Y se cambia desde Ajustes.
+    goto(page, "/ajustes")
+    page.get_by_label("Nombre del proyecto").fill("Inglés")
+    page.get_by_role("button", name="Guardar cambios").click()
+    expect(_switcher(page)).to_contain_text("Inglés")
+
+
+def test_proyecto_solo_con_nombre(page: Page, api):
+    goto(page, "/proyectos?nuevo")
+    page.get_by_label("Nombre del proyecto").fill("Dibujo")
+    page.get_by_role("button", name="Crear proyecto").click()
+    expect(page.locator(".hero .goal")).to_have_text("Dibujo")
+    goto(page, "/ajustes")
+    expect(page.get_by_text("Este proyecto aún no tiene dominios")).to_be_visible()
+    page.get_by_label("Nuevo dominio").fill("Perspectiva")
+    page.get_by_role("button", name="Agregar").first.click()
+    expect(page.get_by_label("Código")).to_have_value("D1")
+
+
+def _days_ago(n: int) -> str:
+    from datetime import date, timedelta
+
+    return str(date.fromisoformat(today()) - timedelta(days=n))
+
+
+def test_racha_crece_hacia_la_derecha(page: Page, api, reset):
+    cells = page.locator(".streak-days span")
+    state = lambda: cells.evaluate_all("els => els.map(e => e.className.trim())")  # noqa: E731
+    reset(study_sessions=[{**_session(_days_ago(n)), "id": n} for n in (1, 2, 3)])
+    goto(page, "/")
+    assert state() == ["on"] * 3 + ["today"] + [""] * 10  # hoy es el siguiente por llenar
+    reset(study_sessions=[{**_session(_days_ago(n)), "id": n + 1} for n in range(4)])
+    goto(page, "/")
+    assert state() == ["on"] * 3 + ["on today"] + [""] * 10
+    reset(study_sessions=[{**_session(_days_ago(n)), "id": n + 1} for n in range(20)])
+    goto(page, "/")
+    assert state() == ["on"] * 13 + ["on today"]
+
+
+def test_grafica_se_recorre_por_semanas(page: Page, api, reset):
+    reset(study_sessions=[{**_session(_days_ago(n)), "id": n} for n in (1, 2, 9)])
+    goto(page, "/")
+    label = page.locator(".week-label")
+    older = page.get_by_role("button", name="7 días anteriores")
+    newer = page.get_by_role("button", name="7 días siguientes")
+    bars = page.locator(".chart svg path")
+    expect(label).to_contain_text("Últimos 7 días")
+    expect(label).to_contain_text("2 h en total")
+    expect(bars).to_have_count(2)
+    expect(newer).to_have_attribute("aria-disabled", "true")
+
+    older.focus()
+    page.keyboard.press("Enter")
+    expect(label).to_contain_text("1 h en total")
+    expect(bars).to_have_count(1)
+    expect(older).to_have_attribute("aria-disabled", "true")  # no hay nada más viejo
+    expect(older).to_be_focused()
+    page.get_by_role("button", name="Volver a hoy").click()
+    expect(label).to_contain_text("Últimos 7 días")

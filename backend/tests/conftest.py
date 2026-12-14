@@ -27,7 +27,7 @@ def client():
 
 @pytest.fixture()
 def domains(client):
-    return client.get("/api/certification").json()["domains"]
+    return client.get("/api/domains").json()
 
 
 @pytest.fixture()

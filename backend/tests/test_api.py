@@ -220,3 +220,27 @@ def test_domains_crud(client, domains):
     for d in domains[1:]:
         assert client.delete(f"/api/domains/{d['id']}").status_code == 204
     assert client.delete(f"/api/domains/{domains[0]['id']}").status_code == 409  # queda al menos uno
+
+
+def test_week_chart_pages_back(client):
+    from app.services.timeutil import today_local
+
+    today = today_local()
+
+    def add(days_ago, hour, minutes):
+        day = today - timedelta(days=days_ago)
+        # Hora de Bogotá (UTC-5): de noche, en UTC ya es el día siguiente.
+        r = client.post("/api/sessions", json={"started_at": f"{day}T{hour}:00:00-05:00", "minutes": minutes, "kind": "teoria"})
+        assert r.status_code == 201
+
+    empty = client.get("/api/stats/week").json()
+    assert [d["date"] for d in empty["days"]] == [str(today - timedelta(days=i)) for i in range(6, -1, -1)]
+    assert empty["has_older"] is False
+
+    add(6, "00", 10)  # primer día del tramo
+    add(7, "23", 20)  # último día del anterior
+    add(20, "12", 30)
+    this, prev, third = (client.get(f"/api/stats/week?back={n}").json() for n in range(3))
+    assert [d["teoria"] for d in this["days"]] == [10, 0, 0, 0, 0, 0, 0] and this["has_older"]
+    assert [d["teoria"] for d in prev["days"]] == [0, 0, 0, 0, 0, 0, 20] and prev["has_older"]
+    assert third["days"][0]["teoria"] == 30 and not third["has_older"]

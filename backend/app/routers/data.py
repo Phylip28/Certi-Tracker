@@ -1,4 +1,4 @@
-"""Respaldo completo en JSON. Sirve también para migrar a la versión en la nube."""
+"""Respaldo completo en JSON, con todos los proyectos. Sirve también para migrar a la versión en la nube."""
 
 from datetime import date, datetime
 
@@ -18,12 +18,13 @@ from app.models import (
     StudySession,
     Tool,
 )
+from app.seed import SAA_C03
 from app.services.timeutil import now_utc
 
 router = APIRouter(prefix="/api/data", tags=["respaldo"])
 
-FORMAT_VERSION = 2
-SUPPORTED_VERSIONS = (1, 2)
+FORMAT_VERSION = 3
+SUPPORTED_VERSIONS = (1, 2, 3)
 # Orden de inserción (padres primero). Se borra en orden inverso.
 TABLES = [
     ("certifications", Certification),
@@ -59,6 +60,14 @@ def _load(model, row: dict) -> dict:
     return out
 
 
+def _home_project(payload: dict) -> dict:
+    """Proyecto al que van las filas sin dueño: los respaldos v1 y v2 tenían uno solo."""
+    certs = payload.get("certifications") or []
+    if not certs:
+        raise HTTPException(422, "El respaldo no trae ningún proyecto")
+    return next((c for c in certs if c.get("is_active")), certs[0])
+
+
 def _upgrade_v1_exams(db: Session) -> None:
     """Los respaldos v1 no tienen puntaje ni cantidad de preguntas: salen del desglose."""
     for exam in db.scalars(select(Exam)):
@@ -83,6 +92,7 @@ def import_data(payload: dict, db: Session = Depends(get_db)):
     """Reemplaza TODOS los datos por los del respaldo."""
     if payload.get("format") != "certi-tracker" or payload.get("version") not in SUPPORTED_VERSIONS:
         raise HTTPException(422, "El archivo no es un respaldo válido de Certi-Tracker")
+    home = _home_project(payload)
     try:
         for _, model in reversed(TABLES):
             db.execute(delete(model))
@@ -90,7 +100,14 @@ def import_data(payload: dict, db: Session = Depends(get_db)):
         for name, model in TABLES:
             rows = payload.get(name, [])
             for row in rows:
-                db.add(model(**_load(model, row)))
+                data = _load(model, row)
+                if "certification_id" in model.__table__.columns:
+                    data.setdefault("certification_id", home["id"])
+                elif model is Certification and row["code"] == SAA_C03["code"]:
+                    # Antes de la v3 el formato del examen no se guardaba: era siempre el de SAA.
+                    data.setdefault("exam_questions", SAA_C03["exam_questions"])
+                    data.setdefault("exam_minutes", SAA_C03["exam_minutes"])
+                db.add(model(**data))
             db.flush()
             counts[name] = len(rows)
         if payload.get("version") == 1:

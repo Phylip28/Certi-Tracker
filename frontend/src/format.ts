@@ -66,6 +66,13 @@ export function localDateTimeInput(d = new Date()): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+/** Días desde hoy hasta una fecha ISO (negativo si ya pasó). */
+export function daysUntil(iso: string): number {
+  const [y, m, d] = iso.split("-").map(Number);
+  const [ty, tm, td] = todayISO().split("-").map(Number);
+  return Math.round((Date.UTC(y, m - 1, d) - Date.UTC(ty, tm - 1, td)) / 86400000);
+}
+
 export function daysLabel(days: number): string {
   if (days === 0) return "hoy";
   if (days === 1) return "mañana";

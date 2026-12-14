@@ -5,7 +5,7 @@ import { useAction, useElapsed, useStore } from "../store";
 import { DomainSelect, ErrorBox, KindBadge, KindSelect, ToolSelect, useNames } from "./common";
 
 export function TimerPanel() {
-  const { active, setActive, bump, tools, notify } = useStore();
+  const { active, setActive, bump, tools, notify, cert, projects, switchProject } = useStore();
   const elapsed = useElapsed();
   const names = useNames();
   const [topic, setTopic] = useState("");
@@ -27,7 +27,7 @@ export function TimerPanel() {
         <div className="row">
           <label className="field" style={{ flex: 2 }}>
             Tema
-            <input placeholder="Ej.: VPC, subredes y NAT Gateway" value={topic} onChange={(e) => setTopic(e.target.value)} />
+            <input placeholder="Qué vas a estudiar" value={topic} onChange={(e) => setTopic(e.target.value)} />
           </label>
           <label className="field">
             Herramienta
@@ -60,6 +60,26 @@ export function TimerPanel() {
             ▶ Iniciar temporizador
           </button>
         </div>
+      </div>
+    );
+  }
+
+  // Hay un solo temporizador. Si es de otro proyecto, se maneja desde allá.
+  if (active.certification_id !== cert?.id) {
+    const code = projects.find((p) => p.id === active.certification_id)?.code ?? "otro proyecto";
+    return (
+      <div className="card row spread">
+        <div>
+          <div className="row">
+            <span className={`dot ${active.is_paused ? "paused" : ""}`} />
+            <strong>{active.is_paused ? "Sesión en pausa" : "Estudiando"} en {code}</strong>
+            <span className="num">{fmtClock(elapsed)}</span>
+          </div>
+          <div className="small muted" style={{ marginTop: 4 }}>
+            Termina esa sesión antes de iniciar una en {cert?.code}. También puedes registrar una sin temporizador.
+          </div>
+        </div>
+        <button className="soft" onClick={() => switchProject(active.certification_id)}>Ir a {code}</button>
       </div>
     );
   }

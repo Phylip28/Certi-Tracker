@@ -15,6 +15,7 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
+    UniqueConstraint,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -33,17 +34,23 @@ def utcnow() -> datetime:
 
 
 class Certification(Base):
-    """La meta grande. Hoy solo hay una (SAA-C03), pero el modelo admite varias
-    para la ruta SAA → CloudOps → DevOps Professional."""
+    """Un proyecto: una certificación, un curso o lo que prepares, con su meta y sus dominios.
+
+    Es la unidad que segmenta los datos. Sesiones, exámenes, errores, herramientas y
+    fechas límite llevan `certification_id` y solo se ven dentro de su proyecto."""
 
     __tablename__ = "certifications"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    code: Mapped[str] = mapped_column(String(20), unique=True)
-    name: Mapped[str] = mapped_column(String(120))
+    code: Mapped[str] = mapped_column(String(60), unique=True)  # nombre del proyecto, lo elige el usuario
+    name: Mapped[str] = mapped_column(String(120), default="")  # certificación o curso, opcional
     exam_date: Mapped[date | None] = mapped_column(Date)
     target_score: Mapped[int] = mapped_column(Integer, default=80)  # % en simulacros
     daily_goal_minutes: Mapped[int] = mapped_column(Integer, default=90)
+    # Formato del examen real: de aquí salen el ritmo de referencia y las preguntas por defecto.
+    exam_questions: Mapped[int | None] = mapped_column(Integer)
+    exam_minutes: Mapped[int | None] = mapped_column(Integer)
+    # El último proyecto abierto: es el que se muestra al entrar. Solo uno a la vez.
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
 
     domains: Mapped[list["Domain"]] = relationship(
@@ -68,9 +75,11 @@ class Domain(Base):
 
 class Tool(Base):
     __tablename__ = "tools"
+    __table_args__ = (UniqueConstraint("certification_id", "name", name="uq_tools_certification_name"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    name: Mapped[str] = mapped_column(String(120), unique=True)
+    certification_id: Mapped[int] = mapped_column(ForeignKey("certifications.id"))
+    name: Mapped[str] = mapped_column(String(120))
     purpose: Mapped[str] = mapped_column(Text, default="")
     phase: Mapped[str] = mapped_column(String(60), default="")
     default_kind: Mapped[str] = mapped_column(String(20), default="teoria")
@@ -87,6 +96,7 @@ class StudySession(Base):
     __tablename__ = "study_sessions"
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    certification_id: Mapped[int] = mapped_column(ForeignKey("certifications.id"))
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Segundos acumulados en pausa; se descuentan de la duración.
@@ -110,6 +120,7 @@ class Exam(Base):
     __tablename__ = "exams"
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    certification_id: Mapped[int] = mapped_column(ForeignKey("certifications.id"))
     taken_on: Mapped[date] = mapped_column(Date)
     name: Mapped[str] = mapped_column(String(200), default="")  # detalle: "Set 3", "Modo examen"…
     tool_id: Mapped[int | None] = mapped_column(ForeignKey("tools.id", ondelete="SET NULL"))  # fuente
@@ -149,6 +160,7 @@ class Mistake(Base):
     __tablename__ = "mistakes"
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    certification_id: Mapped[int] = mapped_column(ForeignKey("certifications.id"))
     source: Mapped[str] = mapped_column(String(200), default="")
     exam_id: Mapped[int | None] = mapped_column(ForeignKey("exams.id", ondelete="SET NULL"), index=True)
     tool_id: Mapped[int | None] = mapped_column(ForeignKey("tools.id", ondelete="SET NULL"))
@@ -177,6 +189,7 @@ class Deadline(Base):
     __tablename__ = "deadlines"
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    certification_id: Mapped[int] = mapped_column(ForeignKey("certifications.id"))
     label: Mapped[str] = mapped_column(String(200))
     due_on: Mapped[date] = mapped_column(Date)
     notes: Mapped[str] = mapped_column(Text, default="")

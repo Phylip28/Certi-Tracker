@@ -104,15 +104,15 @@ export function QuestionForm({
         </label>
         <label className="field pair">Dominio<DomainSelect value={m.domain_id} onChange={(v) => set({ domain_id: v })} /></label>
         <label className="field" style={{ maxWidth: 200 }}>
-          Servicio
-          <input placeholder="RDS, SQS, VPC…" value={m.service} onChange={(e) => set({ service: e.target.value })} />
+          Tema o servicio
+          <input value={m.service} onChange={(e) => set({ service: e.target.value })} />
         </label>
         {!linked && (
           <>
             <label className="field">Fuente<ToolSelect value={m.tool_id} onChange={(v) => set({ tool_id: v })} /></label>
             <label className="field">
               Detalle
-              <input placeholder="Udemy sección 7, quiz…" value={m.source} onChange={(e) => set({ source: e.target.value })} />
+              <input placeholder="Sección 7, quiz…" value={m.source} onChange={(e) => set({ source: e.target.value })} />
             </label>
           </>
         )}
@@ -141,7 +141,7 @@ export function QuestionForm({
         <input
           value={m.pattern}
           onChange={(e) => set({ pattern: e.target.value })}
-          placeholder="Ej.: «cifrar RDS existente» = snapshot → copia cifrada → restaurar"
+          placeholder="Cómo reconocerla la próxima vez"
         />
       </label>
       <ErrorBox error={error} />

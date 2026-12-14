@@ -10,9 +10,6 @@ import { ScoreTrend } from "../components/ScoreTrend";
 import { fmtDate, fmtMinutes, fmtNum, fmtPct, todayISO } from "../format";
 import { useAction, useLoad, useStore } from "../store";
 
-// Ritmo del examen real SAA-C03: 130 minutos para 65 preguntas.
-const REAL_PACE = 130 / 65;
-
 function ExamForm({ initial, onDone }: { initial?: Exam; onDone: (saved?: Exam) => void }) {
   const { cert, tools, bump, notify } = useStore();
   const { busy, error, run } = useAction();
@@ -21,7 +18,7 @@ function ExamForm({ initial, onDone }: { initial?: Exam; onDone: (saved?: Exam) 
     taken_on: initial?.taken_on ?? todayISO(),
     tool_id: initial?.tool_id ?? tools.find((t) => t.default_kind === "evaluacion" && t.is_active)?.id ?? null,
     name: initial?.name ?? "",
-    questions_total: initial?.questions_total?.toString() ?? "65",
+    questions_total: (initial?.questions_total ?? cert?.exam_questions)?.toString() ?? "",
     duration_minutes: initial?.duration_minutes?.toString() ?? "",
     score_pct: initial?.score_pct != null ? String(Math.round(initial.score_pct * 10) / 10) : "",
     is_retake: initial?.is_retake ?? false,
@@ -34,8 +31,8 @@ function ExamForm({ initial, onDone }: { initial?: Exam; onDone: (saved?: Exam) 
       : null,
   );
   useEffect(() => {
-    if (rows === null && domains.length) setRows(domains.map((d) => ({ domain_id: d.id, correct: "", total: "" })));
-  }, [rows, domains]);
+    if (rows === null && cert) setRows(domains.map((d) => ({ domain_id: d.id, correct: "", total: "" })));
+  }, [rows, cert, domains]);
   const set = (patch: Partial<typeof f>) => setF((x) => ({ ...x, ...patch }));
   const discard = useDiscardGuard();
   // En el desglose solo cuentan las filas con números (las vacías aparecen al cargar los dominios).
@@ -135,7 +132,7 @@ function ExamQuestions({ exam }: { exam: Exam }) {
 }
 
 export function Exams() {
-  const { bump, notify } = useStore();
+  const { cert, bump, notify } = useStore();
   const del = useAction();
   const confirm = useConfirm();
   const names = useNames();
@@ -151,6 +148,8 @@ export function Exams() {
   const pace = timed.length
     ? timed.reduce((a, e) => a + e.duration_minutes! / e.questions_total, 0) / timed.length
     : null;
+  // Ritmo del examen real, si el proyecto dice cuántas preguntas y minutos tiene.
+  const realPace = cert?.exam_questions && cert.exam_minutes ? cert.exam_minutes / cert.exam_questions : null;
   const hasDomains = conf?.domains.some((d) => d.attempts > 0);
 
   return (
@@ -189,7 +188,7 @@ export function Exams() {
           <div>
             <div className="stat-label">Ritmo</div>
             <div className="stat-value num">{pace != null ? `${fmtNum(pace)} min` : "—"}</div>
-            <div className="stat-sub">por pregunta; en el real tienes {fmtNum(REAL_PACE)}</div>
+            <div className="stat-sub">por pregunta{realPace != null && `; en el real tienes ${fmtNum(realPace)}`}</div>
           </div>
           <div>
             <div className="stat-label">Exámenes</div>

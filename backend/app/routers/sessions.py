@@ -6,8 +6,8 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.db import get_db
-from app.deps import check_refs, get_or_404
-from app.models import StudySession, Tool
+from app.deps import CurrentProject, check_refs, get_or_404
+from app.models import Certification, StudySession, Tool
 from app.schemas import SessionManual, SessionOut, SessionStart, SessionStop, SessionUpdate
 from app.services.sessions import elapsed_seconds
 from app.services.timeutil import as_utc, now_utc
@@ -18,6 +18,7 @@ router = APIRouter(prefix="/api/sessions", tags=["sesiones"])
 def to_out(s: StudySession) -> SessionOut:
     return SessionOut(
         id=s.id,
+        certification_id=s.certification_id,
         started_at=as_utc(s.started_at),
         ended_at=as_utc(s.ended_at) if s.ended_at else None,
         paused_at=as_utc(s.paused_at) if s.paused_at else None,
@@ -43,17 +44,19 @@ def _resolve_kind(db: Session, kind: str | None, tool_id: int | None) -> str:
 
 
 def _running(db: Session) -> StudySession | None:
+    """El temporizador es uno solo, sin importar el proyecto: estudias una cosa a la vez."""
     return db.scalar(select(StudySession).where(StudySession.ended_at.is_(None)))
 
 
 @router.get("", response_model=list[SessionOut])
 def list_sessions(
+    project: CurrentProject,
     start: date | None = Query(None, alias="from"),
     end: date | None = Query(None, alias="to"),
     limit: int = Query(200, le=2000),
     db: Session = Depends(get_db),
 ):
-    q = select(StudySession).order_by(StudySession.started_at.desc())
+    q = select(StudySession).where(StudySession.certification_id == project.id).order_by(StudySession.started_at.desc())
     if start:
         q = q.where(StudySession.started_at >= datetime.combine(start, time.min, settings.tz))
     if end:
@@ -70,11 +73,13 @@ def active_session(db: Session = Depends(get_db)):
 
 
 @router.post("/start", response_model=SessionOut, status_code=201)
-def start_session(body: SessionStart, db: Session = Depends(get_db)):
-    if _running(db):
-        raise HTTPException(409, "Ya hay un temporizador en marcha. Termínalo antes de iniciar otro.")
-    check_refs(db, tool_id=body.tool_id, domain_id=body.domain_id)
+def start_session(body: SessionStart, project: CurrentProject, db: Session = Depends(get_db)):
+    if running := _running(db):
+        code = db.get(Certification, running.certification_id).code
+        raise HTTPException(409, f"Ya hay un temporizador en marcha en {code}. Termínalo antes de iniciar otro.")
+    check_refs(db, project, tool_id=body.tool_id, domain_id=body.domain_id)
     s = StudySession(
+        certification_id=project.id,
         started_at=now_utc(),
         kind=_resolve_kind(db, body.kind, body.tool_id),
         topic=body.topic,
@@ -87,8 +92,8 @@ def start_session(body: SessionStart, db: Session = Depends(get_db)):
 
 
 @router.post("/{session_id}/pause", response_model=SessionOut)
-def pause_session(session_id: int, db: Session = Depends(get_db)):
-    s = get_or_404(db, StudySession, session_id, "Sesión")
+def pause_session(session_id: int, project: CurrentProject, db: Session = Depends(get_db)):
+    s = get_or_404(db, project, StudySession, session_id, "Sesión")
     if s.ended_at is not None:
         raise HTTPException(409, "La sesión ya terminó")
     if s.paused_at is None:
@@ -98,8 +103,8 @@ def pause_session(session_id: int, db: Session = Depends(get_db)):
 
 
 @router.post("/{session_id}/resume", response_model=SessionOut)
-def resume_session(session_id: int, db: Session = Depends(get_db)):
-    s = get_or_404(db, StudySession, session_id, "Sesión")
+def resume_session(session_id: int, project: CurrentProject, db: Session = Depends(get_db)):
+    s = get_or_404(db, project, StudySession, session_id, "Sesión")
     if s.ended_at is not None:
         raise HTTPException(409, "La sesión ya terminó")
     if s.paused_at is not None:
@@ -110,8 +115,8 @@ def resume_session(session_id: int, db: Session = Depends(get_db)):
 
 
 @router.post("/{session_id}/stop", response_model=SessionOut)
-def stop_session(session_id: int, body: SessionStop, db: Session = Depends(get_db)):
-    s = get_or_404(db, StudySession, session_id, "Sesión")
+def stop_session(session_id: int, body: SessionStop, project: CurrentProject, db: Session = Depends(get_db)):
+    s = get_or_404(db, project, StudySession, session_id, "Sesión")
     if s.ended_at is not None:
         raise HTTPException(409, "La sesión ya terminó")
     now = now_utc()
@@ -128,11 +133,12 @@ def stop_session(session_id: int, body: SessionStop, db: Session = Depends(get_d
 
 
 @router.post("", response_model=SessionOut, status_code=201)
-def create_manual(body: SessionManual, db: Session = Depends(get_db)):
+def create_manual(body: SessionManual, project: CurrentProject, db: Session = Depends(get_db)):
     """Registrar una sesión que no se cronometró."""
-    check_refs(db, tool_id=body.tool_id, domain_id=body.domain_id)
+    check_refs(db, project, tool_id=body.tool_id, domain_id=body.domain_id)
     started = as_utc(body.started_at)
     s = StudySession(
+        certification_id=project.id,
         started_at=started,
         ended_at=started + timedelta(minutes=body.minutes),
         kind=_resolve_kind(db, body.kind, body.tool_id),
@@ -147,10 +153,10 @@ def create_manual(body: SessionManual, db: Session = Depends(get_db)):
 
 
 @router.patch("/{session_id}", response_model=SessionOut)
-def update_session(session_id: int, body: SessionUpdate, db: Session = Depends(get_db)):
-    s = get_or_404(db, StudySession, session_id, "Sesión")
+def update_session(session_id: int, body: SessionUpdate, project: CurrentProject, db: Session = Depends(get_db)):
+    s = get_or_404(db, project, StudySession, session_id, "Sesión")
     data = body.model_dump(exclude_unset=True)
-    check_refs(db, tool_id=data.get("tool_id"), domain_id=data.get("domain_id"))
+    check_refs(db, project, tool_id=data.get("tool_id"), domain_id=data.get("domain_id"))
     minutes = data.pop("minutes", None)
     if "started_at" in data and data["started_at"] is not None:
         data["started_at"] = as_utc(data["started_at"])
@@ -171,7 +177,7 @@ def update_session(session_id: int, body: SessionUpdate, db: Session = Depends(g
 
 
 @router.delete("/{session_id}", status_code=204)
-def delete_session(session_id: int, db: Session = Depends(get_db)):
-    s = get_or_404(db, StudySession, session_id, "Sesión")
+def delete_session(session_id: int, project: CurrentProject, db: Session = Depends(get_db)):
+    s = get_or_404(db, project, StudySession, session_id, "Sesión")
     db.delete(s)
     db.commit()

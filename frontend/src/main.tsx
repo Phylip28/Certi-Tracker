@@ -1,15 +1,16 @@
 import { StrictMode, useEffect, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
-import { BrowserRouter, NavLink, Route, Routes, useLocation } from "react-router-dom";
+import { BrowserRouter, Navigate, NavLink, Route, Routes, useLocation } from "react-router-dom";
 import { api } from "./api";
 import { fmtClock } from "./format";
 import { Dashboard } from "./pages/Dashboard";
 import { Exams } from "./pages/Exams";
 import { Mistakes } from "./pages/Mistakes";
 import { Sessions } from "./pages/Sessions";
+import { Projects } from "./pages/Projects";
 import { Settings } from "./pages/Settings";
-import { Tools } from "./pages/Tools";
 import { ConfirmProvider } from "./components/ConfirmDialog";
+import { ProjectSwitcher } from "./components/ProjectSwitcher";
 import { StoreProvider, useElapsed, useLoad, useStore } from "./store";
 import { useTheme } from "./theme";
 import "@fontsource-variable/bricolage-grotesque/opsz.css";
@@ -50,7 +51,6 @@ function ThemeToggle() {
           <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" />
         )}
       </svg>
-      <span className="label">{dark ? "Modo claro" : "Modo oscuro"}</span>
     </button>
   );
 }
@@ -61,8 +61,7 @@ const NAV_ICON: Record<string, ReactNode> = {
   sesiones: <><circle cx="12" cy="13.5" r="7.5" /><path d="M12 10v3.5l2.2 2.2M9.5 2.5h5" /></>,
   examenes: <><rect x="8.5" y="2.5" width="7" height="4" rx="1" /><path d="M15.5 4.5H18a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 20V6A1.5 1.5 0 0 1 6 4.5h2.5" /><path d="m9 14 2 2 4-4" /></>,
   errores: <><path d="M3.5 12a8.5 8.5 0 0 1 14.6-5.9L20.5 8.5" /><path d="M20.5 3.5v5h-5" /><path d="M20.5 12a8.5 8.5 0 0 1-14.6 5.9L3.5 15.5" /><path d="M8.5 15.5h-5v5" /></>,
-  herramientas: <><path d="M4.5 19V5a2.5 2.5 0 0 1 2.5-2.5h12.5v15H7a2.5 2.5 0 0 0 0 5h12.5v-4.5" /></>,
-  ajustes: <><path d="M5 21v-7M5 10V3M12 21v-9M12 8V3M19 21v-5M19 12V3M2.5 14h5M9.5 8h5M16.5 16h5" /></>,
+  ajustes: <><path d="M12 2.8l1.5 2.7 3-.6.9 2.9 2.9.9-.6 3L22 12l-2.3 1.3.6 3-2.9.9-.9 2.9-3-.6L12 21.2l-1.5-2.7-3 .6-.9-2.9-2.9-.9.6-3L2 12l2.3-1.3-.6-3 2.9-.9.9-2.9 3 .6z" /><circle cx="12" cy="12" r="3.2" /></>,
 };
 
 function NavItem({ to, icon, label, children }: { to: string; icon: string; label: string; children?: ReactNode }) {
@@ -72,7 +71,7 @@ function NavItem({ to, icon, label, children }: { to: string; icon: string; labe
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           {NAV_ICON[icon]}
         </svg>
-        {label}
+        <span className="nav-text">{label}</span>
       </span>
       {children}
     </NavLink>
@@ -84,17 +83,19 @@ const TITLES: Record<string, string> = {
   "/sesiones": "Sesiones",
   "/examenes": "Exámenes",
   "/errores": "Errores",
-  "/herramientas": "Herramientas",
   "/ajustes": "Ajustes",
+  "/ajustes/herramientas": "Herramientas",
+  "/proyectos": "Proyectos",
 };
 
-/** Título de la pestaña según la página. */
+/** Título de la pestaña: la página y el proyecto, para distinguir pestañas de proyectos distintos. */
 function usePageTitle() {
   const { pathname } = useLocation();
+  const { cert } = useStore();
   useEffect(() => {
     const t = TITLES[pathname] ?? "Página no encontrada";
-    document.title = `${t} · Certi-Tracker`;
-  }, [pathname]);
+    document.title = `${t} · ${cert ? `${cert.code} · ` : ""}Certi-Tracker`;
+  }, [pathname, cert]);
 }
 
 function Toast() {
@@ -109,8 +110,8 @@ function Toast() {
 }
 
 function Shell() {
-  const { error, bump } = useStore();
-  const { data: due } = useLoad(() => api.mistakes({ due: true }));
+  const { cert, error, bump } = useStore();
+  const { data: due } = useLoad(() => api.mistakes({ due: true }), [cert?.id]);
   usePageTitle();
 
   return (
@@ -123,8 +124,9 @@ function Shell() {
               <path d="M7 17l6 6 12-14" stroke="currentColor" strokeWidth="4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
           </span>
-          Certi-Tracker
+          <span className="brand-name">Certi-Tracker</span>
         </div>
+        <ProjectSwitcher />
         <nav className="nav stack" style={{ gap: 3 }} aria-label="Secciones">
           <NavItem to="/" icon="inicio" label="Inicio" />
           <NavItem to="/sesiones" icon="sesiones" label="Sesiones"><TimerPill /></NavItem>
@@ -134,10 +136,10 @@ function Shell() {
               <span className="count" aria-label={`${due.length} por repasar hoy`}>{due.length}</span>
             )}
           </NavItem>
-          <NavItem to="/herramientas" icon="herramientas" label="Herramientas" />
-          <NavItem to="/ajustes" icon="ajustes" label="Ajustes" />
         </nav>
+        {/* Lo que se toca de vez en cuando va aparte, para que la navegación sea solo lo diario. */}
         <div className="sidebar-foot">
+          <NavItem to="/ajustes" icon="ajustes" label="Ajustes" />
           <ThemeToggle />
         </div>
       </aside>
@@ -148,13 +150,19 @@ function Shell() {
             <button onClick={bump}>Reintentar</button>
           </div>
         )}
-        <Routes>
+        {!cert && !error && <div className="empty">Cargando…</div>}
+        {/* La key desmonta la página al cambiar de proyecto: filtros y formularios a medias
+            apuntan a dominios y herramientas del anterior. */}
+        {cert && <Routes key={cert.id}>
           <Route path="/" element={<Dashboard />} />
           <Route path="/sesiones" element={<Sessions />} />
           <Route path="/examenes" element={<Exams />} />
           <Route path="/errores" element={<Mistakes />} />
-          <Route path="/herramientas" element={<Tools />} />
           <Route path="/ajustes" element={<Settings />} />
+          <Route path="/ajustes/herramientas" element={<Settings tab="herramientas" />} />
+          {/* Dirección anterior, por si quedó en favoritos. */}
+          <Route path="/herramientas" element={<Navigate to="/ajustes/herramientas" replace />} />
+          <Route path="/proyectos" element={<Projects />} />
           <Route
             path="*"
             element={
@@ -163,7 +171,7 @@ function Shell() {
               </div>
             }
           />
-        </Routes>
+        </Routes>}
       </main>
       <Toast />
     </div>

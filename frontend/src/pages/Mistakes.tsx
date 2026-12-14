@@ -178,9 +178,9 @@ export function Mistakes() {
           </div>
         </div>
         <div className="card span-2">
-          <div className="stat-label">Servicios con más preguntas</div>
+          <div className="stat-label">Temas con más preguntas</div>
           <div className="row" style={{ gap: 6, marginTop: 8 }}>
-            {services.length === 0 && <span className="small muted">Aparecen cuando anotas el servicio de cada pregunta.</span>}
+            {services.length === 0 && <span className="small muted">Aparecen cuando anotas el tema de cada pregunta.</span>}
             {services.map(([s, n]) => (
               <button key={s} className={`chip ${service === s ? "on" : ""}`} aria-pressed={service === s} onClick={() => setService(service === s ? null : s)}>
                 {s} <span className="n">{n}</span>
@@ -194,9 +194,9 @@ export function Mistakes() {
         <div className="row" style={{ marginBottom: 12, gap: 8 }}>
           <input
             type="search"
-            aria-label="Buscar en preguntas, respuestas, patrones y servicios"
+            aria-label="Buscar en preguntas, respuestas, patrones y temas"
             style={{ flex: 2, minWidth: 180 }}
-            placeholder="Buscar en preguntas, respuestas o servicios"
+            placeholder="Buscar en preguntas, respuestas o temas"
             value={q}
             onChange={(e) => setQ(e.target.value)}
           />

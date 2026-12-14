@@ -3,7 +3,7 @@ import { api, type Kind, type Tool, type ToolInput } from "../api";
 import { ErrorBox, KindBadge, KindSelect } from "../components/common";
 import { fileToSquareDataUrl, ToolImage } from "../components/ToolImage";
 import { useConfirm, useDirty, useDiscardGuard } from "../components/ConfirmDialog";
-import { daysLabel, fmtDate, fmtMinutes, todayISO } from "../format";
+import { daysLabel, daysUntil, fmtDate, fmtMinutes } from "../format";
 import { useAction, useStore } from "../store";
 
 const EMPTY: ToolInput = {
@@ -96,12 +96,6 @@ function ToolForm({ initial, onDone }: { initial?: Tool; onDone: () => void }) {
   );
 }
 
-function daysUntil(iso: string): number {
-  const [y, m, d] = iso.split("-").map(Number);
-  const [ty, tm, td] = todayISO().split("-").map(Number);
-  return Math.round((Date.UTC(y, m - 1, d) - Date.UTC(ty, tm - 1, td)) / 86400000);
-}
-
 export function Tools() {
   const { tools, bump, notify } = useStore();
   const del = useAction();
@@ -110,17 +104,20 @@ export function Tools() {
 
   return (
     <div className="stack" style={{ gap: 16 }}>
-      <div className="page-head">
+      <div className="section-head">
         <div>
-          <h1>Herramientas</h1>
+          <h2>Herramientas</h2>
           <p className="muted">Los cursos, simulacros y laboratorios con los que estudias. Abre una para editarla o cambiarle la imagen.</p>
         </div>
-        {!form && <button className="primary" onClick={() => setForm("new")}>+ Nueva</button>}
+        {!form && <button className="primary" onClick={() => setForm("new")}>+ Nueva herramienta</button>}
       </div>
 
       {form && <ToolForm key={form === "new" ? "new" : form.id} initial={form === "new" ? undefined : form} onDone={() => setForm(null)} />}
 
       <ErrorBox error={del.error} />
+      {tools.length === 0 && !form && (
+        <div className="card empty">Este proyecto aún no tiene herramientas. Agrega el curso o los simulacros con los que vas a estudiar.</div>
+      )}
       <div className="tool-grid">
         {tools.map((t) => {
           const left = t.expires_on ? daysUntil(t.expires_on) : null;

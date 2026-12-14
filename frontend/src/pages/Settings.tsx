@@ -303,7 +303,7 @@ function DeadlinesCard() {
   );
 }
 
-type Backup = { exported_at?: string; certifications?: unknown[]; study_sessions?: unknown[]; exams?: unknown[]; mistakes?: unknown[] };
+type Backup = { exported_at?: string; certifications?: unknown[]; study_sessions?: unknown[]; exams?: unknown[]; mistakes?: unknown[]; lessons?: unknown[] };
 
 function BackupCard() {
   const { bump, notify } = useStore();
@@ -321,7 +321,7 @@ function BackupCard() {
         <button className="primary" onClick={() => (window.location.href = "/api/data/export")}>
           Descargar respaldo
         </button>
-        <label>
+        <label style={{ maxWidth: "100%" }}>
           <span className="small muted" style={{ marginRight: 8 }}>Restaurar:</span>
           <input
             type="file"
@@ -349,8 +349,8 @@ function BackupCard() {
                         <strong>{file.name}</strong>
                         {payload.exported_at ? <>, exportado el {fmtDate(payload.exported_at, { day: "numeric", month: "long", year: "numeric" })}</> : null}, trae{" "}
                         {plural(count(payload.certifications), "proyecto", "proyectos")}:{" "}
-                        {plural(count(payload.study_sessions), "sesión", "sesiones")}, {plural(count(payload.exams), "examen", "exámenes")} y{" "}
-                        {plural(count(payload.mistakes), "pregunta", "preguntas")}.
+                        {plural(count(payload.study_sessions), "sesión", "sesiones")}, {plural(count(payload.exams), "examen", "exámenes")},{" "}
+                        {plural(count(payload.mistakes), "pregunta", "preguntas")} y {plural(count(payload.lessons), "lección", "lecciones")}.
                       </p>
                       <p>Todo lo que tienes ahora, en todos los proyectos, se borra y se cambia por eso. Si no tienes un respaldo reciente, descárgalo antes.</p>
                     </>
@@ -362,7 +362,7 @@ function BackupCard() {
                 const res = await api.importData(payload);
                 setError(null);
                 setMsg(
-                  `Restaurado: ${plural(res.imported.study_sessions, "sesión", "sesiones")}, ${plural(res.imported.exams, "examen", "exámenes")} y ${plural(res.imported.mistakes, "pregunta", "preguntas")}.`,
+                  `Restaurado: ${plural(res.imported.study_sessions, "sesión", "sesiones")}, ${plural(res.imported.exams, "examen", "exámenes")}, ${plural(res.imported.mistakes, "pregunta", "preguntas")} y ${plural(res.imported.lessons, "lección", "lecciones")}.`,
                 );
                 notify("Respaldo restaurado");
                 bump();

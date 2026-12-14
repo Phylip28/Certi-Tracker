@@ -279,7 +279,7 @@ def test_restaurar_muestra_que_trae_el_respaldo(page: Page, api, reset, tmp_path
     goto(page, "/ajustes")
     page.locator("input[type=file]").set_input_files(str(f))
     modal = page.get_by_role("dialog", name="¿Reemplazar todos tus datos?")
-    expect(modal).to_contain_text("1 proyecto: 1 sesión, 0 exámenes y 0 preguntas")
+    expect(modal).to_contain_text("1 proyecto: 1 sesión, 0 exámenes, 0 preguntas y 0 lecciones")
     modal.get_by_role("button", name="Cancelar").click()
     assert api.get("/sessions") == [], "cancelar no restaura nada"
 

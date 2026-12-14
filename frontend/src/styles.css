@@ -213,7 +213,7 @@ input, select, textarea {
 input:hover, select:hover, textarea:hover { border-color: var(--primary-ring); }
 input:focus, select:focus, textarea:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
 input::placeholder, textarea::placeholder { color: var(--text-2); opacity: 0.75; }
-input[type="file"] { padding: 6px; }
+input[type="file"] { padding: 6px; max-width: 100%; }
 input[type="file"]::file-selector-button {
   font: inherit; font-weight: 600; margin-right: 10px; padding: 6px 12px; border: 0; border-radius: 6px; cursor: pointer;
   background: var(--primary-soft); color: var(--primary-ink);

@@ -144,6 +144,7 @@ Estos archivos están en la raíz y en inglés. Si usas un agente, pídele que l
 
 | Archivo | Para qué sirve |
 |---|---|
+| [`CONSTRAINTS.md`](CONSTRAINTS.md) | **Reglas obligatorias**: ramas y commits, revisión con Playwright y uso exclusivo del perfil `test` de Docker. |
 | [`claude-progress.md`](claude-progress.md) | Bitácora de avance: estado verificado del proyecto y registro de cada sesión. Se lee al empezar y se actualiza antes de terminar. |
 | [`session-handoff.md`](session-handoff.md) | Entrega entre sesiones: qué funciona, qué cambió, qué quedó pendiente y cuál es el siguiente paso. |
 

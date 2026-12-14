@@ -138,6 +138,15 @@ Decisiones a tener en cuenta:
 - **Los cálculos se hacen en Python, no en SQL.** El volumen de datos es pequeño, y así
   la lógica no depende del motor de base de datos. Eso facilita migrar a la nube.
 
+## Trabajar con agentes de código
+
+Estos archivos están en la raíz y en inglés. Si usas un agente, pídele que los lea antes de empezar.
+
+| Archivo | Para qué sirve |
+|---|---|
+| [`claude-progress.md`](claude-progress.md) | Bitácora de avance: estado verificado del proyecto y registro de cada sesión. Se lee al empezar y se actualiza antes de terminar. |
+| [`session-handoff.md`](session-handoff.md) | Entrega entre sesiones: qué funciona, qué cambió, qué quedó pendiente y cuál es el siguiente paso. |
+
 ## Hoja de ruta
 
 - [x] MVP: sesiones y temporizador, inicio con estadísticas, confianza por dominio, registro de errores, herramientas

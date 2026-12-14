@@ -14,7 +14,9 @@ from app.models import (
     Domain,
     Exam,
     ExamDomainResult,
+    Lesson,
     Mistake,
+    Practice,
     StudySession,
     Tool,
 )
@@ -23,8 +25,8 @@ from app.services.timeutil import now_utc
 
 router = APIRouter(prefix="/api/data", tags=["respaldo"])
 
-FORMAT_VERSION = 3
-SUPPORTED_VERSIONS = (1, 2, 3)
+FORMAT_VERSION = 4
+SUPPORTED_VERSIONS = (1, 2, 3, 4)
 # Orden de inserción (padres primero). Se borra en orden inverso.
 TABLES = [
     ("certifications", Certification),
@@ -35,6 +37,8 @@ TABLES = [
     ("exam_domain_results", ExamDomainResult),
     ("mistakes", Mistake),
     ("deadlines", Deadline),
+    ("lessons", Lesson),
+    ("practices", Practice),
 ]
 
 

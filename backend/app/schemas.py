@@ -1,10 +1,16 @@
 from datetime import date, datetime
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
 
 Kind = Literal["teoria", "practica", "evaluacion"]
 QuestionStatus = Literal["fallada", "dudosa"]
+ProjectKind = Literal["certificacion", "curso"]
+PracticeStatus = Literal["pendiente", "en_curso", "hecha"]
+
+# Texto de una línea: sin espacios a los lados y nunca vacío.
+Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 
 
 class ORM(BaseModel):
@@ -32,6 +38,7 @@ class ProjectOut(ORM):
     id: int
     code: str
     name: str
+    kind: ProjectKind
     exam_date: date | None
     target_score: int
     daily_goal_minutes: int
@@ -45,6 +52,9 @@ class ProjectOut(ORM):
     sessions_count: int = 0
     exams_count: int = 0
     questions_count: int = 0
+    lessons_total: int = 0
+    lessons_done: int = 0
+    practices_count: int = 0
     readiness: float | None = None
 
 
@@ -53,10 +63,12 @@ class ProjectIn(BaseModel):
 
     code: str = Field(min_length=1, max_length=60)  # nombre del proyecto
     name: str = Field("", max_length=120)  # certificación o curso
+    kind: ProjectKind = "certificacion"
     exam_date: date | None = None
     exam_questions: int | None = Field(None, ge=1, le=1000)
     exam_minutes: int | None = Field(None, ge=1, le=24 * 60)
     domains: list[DomainIn] = Field([], max_length=50)
+    modules: list["ModuleIn"] = Field([], max_length=100)  # temario, si es un curso
     copy_tools_from: int | None = None  # proyecto del que se copian las herramientas activas
 
 
@@ -65,13 +77,14 @@ class ProjectUpdate(BaseModel):
 
     code: str | None = Field(None, min_length=1, max_length=60)
     name: str | None = Field(None, max_length=120)
+    kind: ProjectKind | None = None
     exam_date: date | None = None
     target_score: int | None = Field(None, ge=1, le=100)
     daily_goal_minutes: int | None = Field(None, ge=0, le=24 * 60)
     exam_questions: int | None = Field(None, ge=1, le=1000)
     exam_minutes: int | None = Field(None, ge=1, le=24 * 60)
 
-    @field_validator("code", "name", "target_score", "daily_goal_minutes")
+    @field_validator("code", "name", "kind", "target_score", "daily_goal_minutes")
     @classmethod
     def _not_null(cls, v):
         # Se pueden omitir, pero no borrar. (No corre sobre los valores por defecto.)
@@ -156,8 +169,13 @@ class SessionUpdate(BaseModel):
 
 
 class SessionStop(BaseModel):
+    """Datos con los que se cierra la sesión. Lo que no venga queda como estaba."""
+
+    kind: Kind | None = None
     notes: str | None = None
-    topic: str | None = None
+    topic: str | None = Field(None, max_length=200)
+    tool_id: int | None = None
+    domain_id: int | None = None
 
 
 class SessionOut(ORM):
@@ -254,6 +272,83 @@ class MistakeOut(MistakeIn, ORM):
 
 class ReviewIn(BaseModel):
     correct: bool
+
+
+# --- Temario y prácticas de un curso --------------------------------------------------
+
+
+class LessonIn(BaseModel):
+    domain_id: int  # módulo
+    title: Title
+
+
+class LessonUpdate(BaseModel):
+    title: Title | None = None
+    done: bool | None = None
+
+
+class LessonOut(ORM):
+    id: int
+    domain_id: int
+    title: str
+    position: int
+    done_at: datetime | None
+
+
+class ModuleIn(BaseModel):
+    name: Name
+    lessons: list[Title] = Field([], max_length=500)
+
+
+class SyllabusIn(BaseModel):
+    modules: list[ModuleIn] = Field(min_length=1, max_length=100)
+
+
+class MoveIn(BaseModel):
+    delta: Literal[-1, 1]  # subir o bajar un puesto
+
+
+def _web_url(v: str | None) -> str | None:
+    """Acepta «github.com/…» sin el https, y rechaza lo que no sea una página web."""
+    v = (v or "").strip()
+    if not v:
+        return None
+    if not v.lower().startswith(("http://", "https://")):
+        if ":" in v.split("/")[0]:
+            raise ValueError("El enlace debe ser una página web (https://…)")
+        v = f"https://{v}"
+    return v
+
+
+WebUrl = Annotated[str | None, Field(max_length=490), AfterValidator(_web_url)]
+
+
+class PracticeIn(BaseModel):
+    title: Title
+    status: PracticeStatus = "pendiente"
+    domain_id: int | None = None
+    url: WebUrl = None
+    notes: str = ""
+
+
+class PracticeUpdate(BaseModel):
+    title: Title | None = None
+    status: PracticeStatus | None = None
+    domain_id: int | None = None
+    url: WebUrl = None
+    notes: str | None = None
+
+    @field_validator("title", "status", "notes")
+    @classmethod
+    def _not_null(cls, v):
+        if v is None:
+            raise ValueError("Este dato no puede quedar vacío")
+        return v
+
+
+class PracticeOut(PracticeIn, ORM):
+    id: int
+    created_at: datetime
 
 
 # --- Fechas límite -------------------------------------------------------------------

@@ -1,10 +1,11 @@
 import { Link } from "react-router-dom";
-import { api, KIND_LABEL, KINDS, type ByKind } from "../api";
+import { api, KIND_LABEL, KINDS, type ByKind, type CourseProgress, type Dashboard as DashboardData } from "../api";
 import { WeekChart } from "../components/DailyChart";
 import { ErrorBox, KIND_COLOR } from "../components/common";
 import { TargetBadge } from "../components/ConfidenceBars";
-import { daysLabel, fmtClock, fmtDate, fmtHours, fmtMinutes, fmtPct, fmtTrend } from "../format";
-import { useElapsed, useLoad, useStore } from "../store";
+import { daysLabel, fmtClock, fmtDate, fmtHours, fmtMinutes, fmtPct, fmtTrend, plural } from "../format";
+import { useProjectKind } from "../projectKinds";
+import { useAction, useElapsed, useLoad, useStore } from "../store";
 
 function SplitBar({ byKind }: { byKind: ByKind }) {
   const total = KINDS.reduce((a, k) => a + byKind[k], 0);
@@ -89,6 +90,125 @@ function ReadinessTrack({ value, target, trend }: { value: number | null; target
   );
 }
 
+function ExamHero({ d }: { d: DashboardData }) {
+  const c = d.certification;
+  return (
+    <div className="card hero brand-card">
+      <div>
+        <h1 className="goal">{c.code}</h1>
+        <div className="goal-name">{c.name}</div>
+      </div>
+      <div className="countdown">
+        {c.days_to_exam != null ? (
+          <>
+            <div className="big">{c.days_to_exam}</div>
+            <div className="big-sub">
+              {c.days_to_exam === 1 ? "día" : "días"} para el examen · {fmtDate(c.exam_date!)}
+            </div>
+          </>
+        ) : (
+          <Link to="/ajustes">Define la fecha del examen</Link>
+        )}
+      </div>
+      <ReadinessTrack value={d.readiness} target={c.target} trend={d.readiness_trend} />
+    </div>
+  );
+}
+
+/** Ritmo para llegar a la fecha meta: por semana o, si queda una o menos, por día. */
+function pace(left: number, days: number): string {
+  const missing = `${left === 1 ? "Falta" : "Faltan"} ${plural(left, "lección", "lecciones")}`;
+  if (days <= 1 || left === 1) return `${missing}.`;
+  const each = Math.ceil(days > 7 ? left / (days / 7) : left / days);
+  return `${missing}: ${each === 1 ? "una" : `unas ${each}`} por ${days > 7 ? "semana" : "día"}.`;
+}
+
+/** En un curso lo que importa es cuánto va, qué sigue y si se llega a la fecha meta. */
+function CourseHero({ d, course }: { d: DashboardData; course: CourseProgress }) {
+  const { bump, notify } = useStore();
+  const { busy, error, run } = useAction();
+  const c = d.certification;
+  const { lessons_total: total, lessons_done: done, next_lesson: next } = course;
+  const value = total ? done / total : 0;
+  const days = c.days_to_exam;
+  return (
+    <div className="card hero brand-card">
+      <div>
+        <h1 className="goal">{c.code}</h1>
+        <div className="goal-name">{c.name}</div>
+      </div>
+      <div className="countdown">
+        {total > 0 && !next ? (
+          <>
+            <div className="big">{total}</div>
+            <div className="big-sub">{total === 1 ? "lección vista" : "lecciones vistas"}. Curso terminado.</div>
+          </>
+        ) : days == null ? (
+          <Link to="/ajustes">Define una fecha meta</Link>
+        ) : days < 0 ? (
+          <div>
+            La fecha meta ya pasó. <Link to="/ajustes">Pon una nueva</Link>
+          </div>
+        ) : (
+          <>
+            <div className="big">{days}</div>
+            <div className="big-sub">
+              {days === 1 ? "día" : "días"} para la fecha meta, {fmtDate(c.exam_date!)}
+            </div>
+            {next && <div className="big-sub pace">{pace(total - done, days)}</div>}
+          </>
+        )}
+      </div>
+      <div className="readiness">
+        {total > 0 && (
+          <div className="readiness-head">
+            <span className="value">{fmtPct(value)}</span>
+            <span>del curso completado</span>
+            <span className="small muted">{done} de {plural(total, "lección", "lecciones")}</span>
+          </div>
+        )}
+        <div
+          className="readiness-track"
+          role="meter"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(value * 100)}
+          aria-label={`Avance del curso ${fmtPct(value)}`}
+        >
+          <div className="readiness-fill" style={{ width: `${value * 100}%` }} />
+        </div>
+        <div className="readiness-ticks" aria-hidden />
+        {total === 0 && (
+          <div className="readiness-empty">
+            El avance sale de las lecciones que vas marcando. <Link to="/contenido">Agrega el temario</Link> para empezar.
+          </div>
+        )}
+        {next && (
+          <div className="next-lesson">
+            <div>
+              <div className="small">Sigue en {next.module}</div>
+              <Link to="/contenido">{next.title}</Link>
+            </div>
+            <button
+              disabled={busy}
+              onClick={() =>
+                run(async () => {
+                  await api.updateLesson(next.id, { done: true });
+                  bump();
+                  notify("Lección marcada como vista");
+                })
+              }
+            >
+              Marcar como vista
+            </button>
+          </div>
+        )}
+        <ErrorBox error={error} />
+      </div>
+    </div>
+  );
+}
+
 const STREAK_CELLS = 14;
 
 /** La racha se llena de izquierda a derecha, un cuadro por día. El marcado es hoy. */
@@ -109,6 +229,7 @@ export function Dashboard() {
   const { data: d, error } = useLoad(api.dashboard);
   const { active, cert, projects } = useStore();
   const elapsed = useElapsed();
+  const { group } = useProjectKind();
 
   if (error) return <ErrorBox error={error} />;
   if (!d) return <div className="empty">Cargando…</div>;
@@ -120,25 +241,7 @@ export function Dashboard() {
 
   return (
     <div className="stack" style={{ gap: 16 }}>
-      <div className="card hero brand-card">
-        <div>
-          <h1 className="goal">{c.code}</h1>
-          <div className="goal-name">{c.name}</div>
-        </div>
-        <div className="countdown">
-          {c.days_to_exam != null ? (
-            <>
-              <div className="big">{c.days_to_exam}</div>
-              <div className="big-sub">
-                {c.days_to_exam === 1 ? "día" : "días"} para el examen · {fmtDate(c.exam_date!)}
-              </div>
-            </>
-          ) : (
-            <Link to="/ajustes">Define la fecha del examen</Link>
-          )}
-        </div>
-        <ReadinessTrack value={d.readiness} target={c.target} trend={d.readiness_trend} />
-      </div>
+      {d.course ? <CourseHero d={d} course={d.course} /> : <ExamHero d={d} />}
 
       {active && (
         <Link to="/sesiones" className="card row spread" style={{ textDecoration: "none", color: "inherit" }}>
@@ -198,16 +301,16 @@ export function Dashboard() {
 
       <div className="grid cols-3">
         <div className="card">
-          <div className="card-head"><h2>Tiempo por dominio</h2></div>
+          <div className="card-head"><h2>Tiempo por {group.one}</h2></div>
           {d.by_domain.every((x) => x.minutes === 0) ? (
-            <div className="empty">Aún no hay sesiones con dominio.</div>
+            <div className="empty">Aún no hay sesiones con {group.one}.</div>
           ) : (
             <div className="stack" style={{ gap: 10 }}>
               {d.by_domain.map((x) => (
                 <div key={x.code + x.name}>
                   <div className="small" style={{ display: "flex", gap: 8 }}>
                     <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={x.name}>
-                      {x.code === "—" ? x.name : `${x.code} · ${x.name}`}
+                      {x.code === "—" || !group.showCode ? x.name : `${x.code} · ${x.name}`}
                     </span>
                     <span className="num" style={{ whiteSpace: "nowrap" }}>{fmtMinutes(x.minutes)}</span>
                   </div>
@@ -220,18 +323,31 @@ export function Dashboard() {
           )}
         </div>
 
-        <div className="card">
-          <div className="card-head"><h2>Repaso de hoy</h2></div>
-          <div className="stat-value num">{d.reviews_due}</div>
-          <div className="stat-sub">
-            {d.reviews_due === 1 ? "tarjeta pendiente" : "tarjetas pendientes"} · {d.mistakes_total} falladas · {d.unsure_total} dudosas
+        {d.course ? (
+          <div className="card">
+            <div className="card-head"><h2>Prácticas</h2></div>
+            <div className="stat-value num">{d.course.practices.en_curso}</div>
+            <div className="stat-sub">
+              en curso, {plural(d.course.practices.pendiente, "pendiente", "pendientes")} y {plural(d.course.practices.hecha, "hecha", "hechas")}
+            </div>
+            <div style={{ marginTop: 16 }}>
+              <Link to="/practicas" className="btn soft">Ver prácticas</Link>
+            </div>
           </div>
-          <div style={{ marginTop: 16 }}>
-            <Link to="/errores" className={`btn ${d.reviews_due ? "primary" : "soft"}`}>
-              {d.reviews_due ? "Repasar ahora" : "Ver errores"}
-            </Link>
+        ) : (
+          <div className="card">
+            <div className="card-head"><h2>Repaso de hoy</h2></div>
+            <div className="stat-value num">{d.reviews_due}</div>
+            <div className="stat-sub">
+              {d.reviews_due === 1 ? "tarjeta pendiente" : "tarjetas pendientes"} · {d.mistakes_total} falladas · {d.unsure_total} dudosas
+            </div>
+            <div style={{ marginTop: 16 }}>
+              <Link to="/errores" className={`btn ${d.reviews_due ? "primary" : "soft"}`}>
+                {d.reviews_due ? "Repasar ahora" : "Ver errores"}
+              </Link>
+            </div>
           </div>
-        </div>
+        )}
 
         <div className="card">
           <div className="card-head">

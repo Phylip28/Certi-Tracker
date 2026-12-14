@@ -37,6 +37,12 @@ def test_temporizador_completo(page: Page, api):
     page.get_by_role("button", name="Reanudar").click()
     page.get_by_label("¿Qué aprendiste?").fill("NAT va en subred pública")
     page.get_by_role("button", name="Terminar y guardar").click()
+    modal = page.get_by_role("dialog", name="¿Qué estudiaste?")
+    # Llega con lo que ya se había puesto.
+    expect(modal.get_by_label("Tema")).to_have_value("VPC y subredes")
+    expect(modal.get_by_label("¿Qué aprendiste?")).to_have_value("NAT va en subred pública")
+    modal.get_by_role("button", name="Guardar sesión").click()
+    expect(modal).to_have_count(0)
 
     expect(page.locator(".toast")).to_contain_text("Sesión guardada")
     # Una sesión de segundos no se muestra como "0 min".
@@ -44,6 +50,45 @@ def test_temporizador_completo(page: Page, api):
     expect(row).to_contain_text("< 1 min")
     expect(row).to_contain_text("NAT va en subred pública")
     assert len(api.get("/sessions")) == 1
+
+
+@pytest.mark.parametrize("width", [1366, 360])
+def test_al_terminar_pide_los_datos_que_faltan(page: Page, api, width: int):
+    page.set_viewport_size({"width": width, "height": 780})
+    tool = next(t for t in api.get("/tools") if t["default_kind"] == "evaluacion")
+    goto(page, "/sesiones")
+    page.get_by_role("button", name="Iniciar temporizador").click()  # sin llenar nada
+    stop = page.get_by_role("button", name="Terminar y guardar")
+    stop.click()
+    modal = page.get_by_role("dialog", name="¿Qué estudiaste?")
+    expect(modal.get_by_label("Tema")).to_be_focused()
+    assert modal.evaluate("e => e.scrollWidth - e.clientWidth") <= 0
+    assert api.get("/sessions/active")["is_paused"], "llenar los datos no cuenta como estudio"
+
+    # Esc vuelve al temporizador, que sigue andando, sin perder lo escrito.
+    modal.get_by_label("Tema").fill("Simulacro de redes")
+    page.keyboard.press("Escape")
+    expect(modal).to_have_count(0)
+    expect(page.get_by_text("Estudiando")).to_be_visible()
+    expect(stop).to_be_focused()
+    assert not api.get("/sessions/active")["is_paused"]
+    stop.click()
+    expect(modal.get_by_label("Tema")).to_have_value("Simulacro de redes")
+
+    modal.get_by_label("Herramienta").select_option(str(tool["id"]))
+    expect(modal.get_by_label("Tipo")).to_have_value("evaluacion")  # sigue a la herramienta
+    modal.get_by_label("Dominio").select_option(index=2)
+    modal.get_by_label("¿Qué aprendiste?").fill("Repasar NACL")
+    # Si falla, el modal sigue ahí con todo.
+    page.route("**/stop", lambda r: r.fulfill(status=500, body="x"))
+    modal.get_by_role("button", name="Guardar sesión").click()
+    expect(modal.locator(".error")).to_contain_text("El servidor falló")
+    page.unroute("**/stop")
+    modal.get_by_role("button", name="Guardar sesión").click()
+    expect(page.locator(".toast")).to_contain_text("Sesión guardada")
+    [s] = api.get("/sessions")
+    assert (s["topic"], s["tool_id"], s["kind"], s["notes"]) == ("Simulacro de redes", tool["id"], "evaluacion", "Repasar NACL")
+    assert s["domain_id"] is not None and not s["is_running"]
 
 
 def test_errores_de_validacion_en_espanol(page: Page):
@@ -279,7 +324,7 @@ def test_restaurar_muestra_que_trae_el_respaldo(page: Page, api, reset, tmp_path
     goto(page, "/ajustes")
     page.locator("input[type=file]").set_input_files(str(f))
     modal = page.get_by_role("dialog", name="¿Reemplazar todos tus datos?")
-    expect(modal).to_contain_text("1 proyecto: 1 sesión, 0 exámenes y 0 preguntas")
+    expect(modal).to_contain_text("1 proyecto: 1 sesión, 0 exámenes, 0 preguntas y 0 lecciones")
     modal.get_by_role("button", name="Cancelar").click()
     assert api.get("/sessions") == [], "cancelar no restaura nada"
 
@@ -370,6 +415,7 @@ def test_temporizador_de_otro_proyecto(page: Page, api):
     expect(page.locator(".nav .timer-pill")).to_be_visible()
     page.get_by_role("button", name="Ir a SAA-C03").click()
     page.get_by_role("button", name="Terminar y guardar").click()
+    page.get_by_role("button", name="Guardar sesión").click()
     expect(page.locator(".toast")).to_contain_text("Sesión guardada")
 
 

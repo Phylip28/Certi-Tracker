@@ -108,9 +108,13 @@ El bloque de marca del inicio no es una cifra suelta: muestra la preparación so
 0 a 100 %, con el puntaje objetivo marcado como una línea vertical. Lo que se lee es cuánto falta
 ("faltan 6 puntos"). Es el único elemento llamativo de la app; el resto se mantiene sobrio.
 
+En un curso el mismo bloque muestra el avance, sin línea de aprobación, y debajo la lección que sigue con su botón
+para marcarla. El panel de la derecha lleva los días a la fecha meta y el ritmo que hace falta.
+
 ## Navegación
 
-La barra lateral lleva solo lo que se usa a diario: Inicio, Sesiones, Exámenes y Errores. Lo que se
+La barra lateral lleva solo lo que se usa a diario: Inicio, Sesiones y las dos secciones del tipo de proyecto
+(Exámenes y Errores, o Contenido y Prácticas). Las secciones y los textos de cada tipo salen de `src/projectKinds.ts`. Lo que se
 configura de vez en cuando (Ajustes, con Herramientas como pestaña) y el modo oscuro van al pie.
 Antes de sumar una quinta sección, revisa si cabe dentro de una que ya existe.
 
@@ -128,6 +132,8 @@ Antes de sumar una quinta sección, revisa si cabe dentro de una que ya existe.
   conserva, y el botón repite el verbo («Borrar sesión»). En las destructivas el botón es rojo
   (`button.destructive`) y el foco empieza en «Cancelar». Esc o un clic fuera cancelan, y el foco
   vuelve al botón que lo abrió. En móvil sale desde abajo con botones a lo ancho.
+- **Al terminar una sesión** se abre un modal con sus datos (`FinishSessionDialog`). Llega con lo que ya se sabía, el foco va
+  a lo primero que falta y nada es obligatorio. Esc vuelve al temporizador sin perder lo escrito; un clic fuera no lo cierra.
 - **Formularios que no se pierden**: «Cancelar» o «Cerrar» con cambios sin guardar piden descartar
   (`useDiscardGuard`); sin cambios, cierran de una.
 - **Repaso con teclado**: <kbd>Espacio</kbd> muestra la respuesta, <kbd>1</kbd> no la sabía,
@@ -146,6 +152,9 @@ Antes de sumar una quinta sección, revisa si cabe dentro de una que ya existe.
 | `.readiness` | Pista de preparación con la línea de aprobación |
 | `.switcher` | Selector de proyecto: arriba de la navegación, porque decide qué datos muestra todo lo demás. Se cierra con Esc o al salir |
 | `.tabs` | Pestañas dentro de una página (Ajustes: General y Herramientas). Son enlaces, cada una con su dirección |
+| `.kind-picker` | Elección del tipo de proyecto, con lo que trae cada uno |
+| `.module` / `.lesson` | Módulo plegable del temario / lección con casilla. La que sigue va resaltada (`.next`) y con el texto «Sigue esta» |
+| `.practice-row` | Práctica, con su siguiente paso como botón principal |
 | `.project-row` | Fila de la lista de proyectos, con la preparación y su línea de aprobación |
 | `.toast` | Confirmación breve tras una acción |
 | `.modal` / `button.destructive` | Modal de confirmación / acción destructiva con relleno rojo |

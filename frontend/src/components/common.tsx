@@ -1,4 +1,5 @@
 import { KIND_LABEL, KINDS, type Kind } from "../api";
+import { useProjectKind } from "../projectKinds";
 import { useStore } from "../store";
 
 export const KIND_COLOR: Record<Kind, string> = {
@@ -77,19 +78,18 @@ export function ToolSelect({
 export function DomainSelect({
   value,
   onChange,
-  emptyLabel = "Sin dominio",
 }: {
   value: number | null;
   onChange: (v: number | null) => void;
-  emptyLabel?: string;
 }) {
   const { cert } = useStore();
+  const { group } = useProjectKind();
   return (
     <select value={value ?? ""} onChange={(e) => onChange(e.target.value ? Number(e.target.value) : null)}>
-      <option value="">{emptyLabel}</option>
+      <option value="">{group.none}</option>
       {cert?.domains.map((d) => (
         <option key={d.id} value={d.id}>
-          {d.code} · {d.name}
+          {group.showCode ? `${d.code} · ${d.name}` : d.name}
         </option>
       ))}
     </select>
@@ -98,13 +98,19 @@ export function DomainSelect({
 
 export function useNames() {
   const { cert, tools } = useStore();
+  const { group } = useProjectKind();
   const tool = (id: number | null) => (id == null ? "—" : tools.find((t) => t.id === id)?.name ?? "—");
   const domain = (id: number | null) => {
     if (id == null) return "—";
     const d = cert?.domains.find((x) => x.id === id);
-    return d ? `${d.code} · ${d.name}` : "—";
+    if (!d) return "—";
+    return group.showCode ? `${d.code} · ${d.name}` : d.name;
   };
-  const domainCode = (id: number | null) => (id == null ? "—" : cert?.domains.find((x) => x.id === id)?.code ?? "—");
+  /** Lo más corto que lo identifica: el código o, si no se usa, el nombre. */
+  const domainCode = (id: number | null) => {
+    const d = cert?.domains.find((x) => x.id === id);
+    return (group.showCode ? d?.code : d?.name) ?? "—";
+  };
   return { tool, domain, domainCode };
 }
 

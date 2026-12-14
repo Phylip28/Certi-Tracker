@@ -3,15 +3,18 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter, Navigate, NavLink, Route, Routes, useLocation } from "react-router-dom";
 import { api } from "./api";
 import { fmtClock } from "./format";
+import { Content } from "./pages/Content";
 import { Dashboard } from "./pages/Dashboard";
 import { Exams } from "./pages/Exams";
 import { Mistakes } from "./pages/Mistakes";
+import { Practices } from "./pages/Practices";
 import { Sessions } from "./pages/Sessions";
 import { Projects } from "./pages/Projects";
 import { Settings } from "./pages/Settings";
 import { ConfirmProvider } from "./components/ConfirmDialog";
 import { ProjectSwitcher } from "./components/ProjectSwitcher";
 import { StoreProvider, useElapsed, useLoad, useStore } from "./store";
+import { useProjectKind, type Section } from "./projectKinds";
 import { useTheme } from "./theme";
 import "@fontsource-variable/bricolage-grotesque/opsz.css";
 import "@fontsource/atkinson-hyperlegible-next/400.css";
@@ -61,6 +64,8 @@ const NAV_ICON: Record<string, ReactNode> = {
   sesiones: <><circle cx="12" cy="13.5" r="7.5" /><path d="M12 10v3.5l2.2 2.2M9.5 2.5h5" /></>,
   examenes: <><rect x="8.5" y="2.5" width="7" height="4" rx="1" /><path d="M15.5 4.5H18a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 20V6A1.5 1.5 0 0 1 6 4.5h2.5" /><path d="m9 14 2 2 4-4" /></>,
   errores: <><path d="M3.5 12a8.5 8.5 0 0 1 14.6-5.9L20.5 8.5" /><path d="M20.5 3.5v5h-5" /><path d="M20.5 12a8.5 8.5 0 0 1-14.6 5.9L3.5 15.5" /><path d="M8.5 15.5h-5v5" /></>,
+  contenido: <><path d="m3.5 6 1.5 1.5L8 4.5M3.5 13 5 14.5l3-3" /><path d="M11.5 6h9M11.5 13h9M11.5 20h9" /><circle cx="5.5" cy="20" r="1.2" /></>,
+  practicas: <><rect x="3" y="4.5" width="18" height="15" rx="2" /><path d="m7 9.5 3 2.8-3 2.8M13 15.2h4" /></>,
   ajustes: <><path d="M12 2.8l1.5 2.7 3-.6.9 2.9 2.9.9-.6 3L22 12l-2.3 1.3.6 3-2.9.9-.9 2.9-3-.6L12 21.2l-1.5-2.7-3 .6-.9-2.9-2.9-.9.6-3L2 12l2.3-1.3-.6-3 2.9-.9.9-2.9 3 .6z" /><circle cx="12" cy="12" r="3.2" /></>,
 };
 
@@ -78,11 +83,18 @@ function NavItem({ to, icon, label, children }: { to: string; icon: string; labe
   );
 }
 
+/** Secciones que dependen del tipo de proyecto. */
+const SECTIONS: Record<Section, { label: string; page: ReactNode }> = {
+  examenes: { label: "Exámenes", page: <Exams /> },
+  errores: { label: "Errores", page: <Mistakes /> },
+  contenido: { label: "Contenido", page: <Content /> },
+  practicas: { label: "Prácticas", page: <Practices /> },
+};
+
 const TITLES: Record<string, string> = {
   "/": "Inicio",
   "/sesiones": "Sesiones",
-  "/examenes": "Exámenes",
-  "/errores": "Errores",
+  ...Object.fromEntries(Object.entries(SECTIONS).map(([k, s]) => [`/${k}`, s.label])),
   "/ajustes": "Ajustes",
   "/ajustes/herramientas": "Herramientas",
   "/proyectos": "Proyectos",
@@ -111,7 +123,9 @@ function Toast() {
 
 function Shell() {
   const { cert, error, bump } = useStore();
-  const { data: due } = useLoad(() => api.mistakes({ due: true }), [cert?.id]);
+  const { sections } = useProjectKind();
+  const reviews = sections.includes("errores");
+  const { data: due } = useLoad(() => (cert && reviews ? api.mistakes({ due: true }) : Promise.resolve([])), [cert?.id, reviews]);
   usePageTitle();
 
   return (
@@ -130,12 +144,13 @@ function Shell() {
         <nav className="nav stack" style={{ gap: 3 }} aria-label="Secciones">
           <NavItem to="/" icon="inicio" label="Inicio" />
           <NavItem to="/sesiones" icon="sesiones" label="Sesiones"><TimerPill /></NavItem>
-          <NavItem to="/examenes" icon="examenes" label="Exámenes" />
-          <NavItem to="/errores" icon="errores" label="Errores">
-            {due && due.length > 0 && (
-              <span className="count" aria-label={`${due.length} por repasar hoy`}>{due.length}</span>
-            )}
-          </NavItem>
+          {sections.map((s) => (
+            <NavItem key={s} to={`/${s}`} icon={s} label={SECTIONS[s].label}>
+              {s === "errores" && due && due.length > 0 && (
+                <span className="count" aria-label={`${due.length} por repasar hoy`}>{due.length}</span>
+              )}
+            </NavItem>
+          ))}
         </nav>
         {/* Lo que se toca de vez en cuando va aparte, para que la navegación sea solo lo diario. */}
         <div className="sidebar-foot">
@@ -156,8 +171,10 @@ function Shell() {
         {cert && <Routes key={cert.id}>
           <Route path="/" element={<Dashboard />} />
           <Route path="/sesiones" element={<Sessions />} />
-          <Route path="/examenes" element={<Exams />} />
-          <Route path="/errores" element={<Mistakes />} />
+          {/* Una sección que este tipo de proyecto no tiene lleva al inicio. */}
+          {(Object.keys(SECTIONS) as Section[]).map((s) => (
+            <Route key={s} path={`/${s}`} element={sections.includes(s) ? SECTIONS[s].page : <Navigate to="/" replace />} />
+          ))}
           <Route path="/ajustes" element={<Settings />} />
           <Route path="/ajustes/herramientas" element={<Settings tab="herramientas" />} />
           {/* Dirección anterior, por si quedó en favoritos. */}

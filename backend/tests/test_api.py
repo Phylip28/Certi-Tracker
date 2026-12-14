@@ -25,6 +25,16 @@ def test_timer_flow_and_kind_from_tool(client, tools, domains):
     assert client.get("/api/sessions/active").json() is None
 
 
+def test_stop_fills_in_session_data(client, tools, domains):
+    tool = next(iter(tools.values()))
+    url = f"/api/sessions/{client.post('/api/sessions/start', json={'topic': 'VPC', 'tool_id': tool['id']}).json()['id']}/stop"
+    assert client.post(url, json={"tool_id": 99999}).status_code == 422
+    assert client.get("/api/sessions/active").json()["is_running"]  # si falla, no se termina
+    done = client.post(url, json={"tool_id": None, "domain_id": domains[0]["id"], "kind": "practica", "notes": None}).json()
+    assert (done["topic"], done["tool_id"], done["domain_id"], done["kind"], done["notes"]) == (
+        "VPC", None, domains[0]["id"], "practica", "")
+
+
 def test_manual_session_and_dashboard(client, tools, domains):
     lab = tools["Cuenta AWS con créditos"]["id"]
     start = datetime.now(timezone.utc) - timedelta(hours=2)

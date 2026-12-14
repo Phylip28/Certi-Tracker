@@ -10,6 +10,10 @@ export const KIND_LABEL: Record<Kind, string> = {
   evaluacion: "Evaluación",
 };
 
+/** Tipo de proyecto: decide qué secciones tiene (ver projectKinds.ts). */
+export type ProjectKind = "certificacion" | "curso";
+
+/** Dominio de un examen o, en un curso, un módulo. */
 export interface Domain {
   id: number;
   code: string;
@@ -25,6 +29,8 @@ export interface Project {
   code: string;
   /** Certificación o curso; puede ir vacío. */
   name: string;
+  kind: ProjectKind;
+  /** En un curso, la fecha meta para terminarlo. */
   exam_date: string | null;
   target_score: number;
   daily_goal_minutes: number;
@@ -39,14 +45,20 @@ export interface Project {
   sessions_count: number;
   exams_count: number;
   questions_count: number;
+  lessons_total: number;
+  lessons_done: number;
+  practices_count: number;
   readiness: number | null;
 }
 
 export type ProjectUpdate = Partial<
-  Pick<Project, "code" | "name" | "exam_date" | "target_score" | "daily_goal_minutes" | "exam_questions" | "exam_minutes">
+  Pick<Project, "code" | "name" | "kind" | "exam_date" | "target_score" | "daily_goal_minutes" | "exam_questions" | "exam_minutes">
 >;
 
 export type DomainInput = { name: string; weight: number };
+
+/** Módulo de un temario, con los títulos de sus lecciones. */
+export type ModuleInput = { name: string; lessons: string[] };
 
 /** Rellena el formulario de un proyecto nuevo; todo se puede cambiar. */
 export interface ProjectTemplate {
@@ -178,6 +190,37 @@ export type MistakeInput = Pick<
   | "pattern"
 >;
 
+export interface Lesson {
+  id: number;
+  /** Módulo. */
+  domain_id: number;
+  title: string;
+  position: number;
+  /** Cuándo la marcaste como vista; null si falta. */
+  done_at: string | null;
+}
+
+export type PracticeStatus = "pendiente" | "en_curso" | "hecha";
+
+export const PRACTICE_STATUS: Record<PracticeStatus, { one: string; many: string }> = {
+  pendiente: { one: "Pendiente", many: "Pendientes" },
+  en_curso: { one: "En curso", many: "En curso" },
+  hecha: { one: "Hecha", many: "Hechas" },
+};
+
+export interface Practice {
+  id: number;
+  title: string;
+  status: PracticeStatus;
+  /** Módulo. */
+  domain_id: number | null;
+  url: string | null;
+  notes: string;
+  created_at: string;
+}
+
+export type PracticeInput = Omit<Practice, "id" | "created_at">;
+
 export interface Deadline {
   id: number;
   label: string;
@@ -189,11 +232,20 @@ export type ByKind = Record<Kind, number>;
 
 export type Day = { date: string } & ByKind;
 
+export interface CourseProgress {
+  lessons_total: number;
+  lessons_done: number;
+  /** La primera sin ver, en el orden del temario; null si no queda ninguna. */
+  next_lesson: { id: number; title: string; module: string } | null;
+  practices: Record<PracticeStatus, number>;
+}
+
 export interface Dashboard {
   today: string;
   certification: {
     code: string;
     name: string;
+    kind: ProjectKind;
     exam_date: string | null;
     days_to_exam: number | null;
     daily_goal_minutes: number;
@@ -213,6 +265,8 @@ export interface Dashboard {
   readiness_trend: number | null;
   exams_count: number;
   active_session: StudySession | null;
+  /** Solo en un curso. */
+  course: CourseProgress | null;
 }
 
 export class ApiError extends Error {
@@ -236,6 +290,10 @@ const FIELD_LABEL: Record<string, string> = {
   exam_questions: "Preguntas del examen real",
   exam_minutes: "Minutos del examen real",
   label: "Descripción",
+  title: "Título",
+  lessons: "Lección",
+  modules: "Temario",
+  url: "Enlace",
   question: "Pregunta",
   question_number: "Número de pregunta",
   correct: "Correctas",
@@ -267,6 +325,8 @@ export function validationMessage(d: PydanticError): string {
       return `${field}: es obligatorio.`;
     case "string_too_long":
       return `${field}: admite hasta ${n(c.max_length)} caracteres.`;
+    case "too_long":
+      return `${field}: admite hasta ${n(c.max_length)} elementos.`;
     case "int_parsing":
     case "float_parsing":
     case "int_from_float":
@@ -327,7 +387,7 @@ async function request<T>(method: string, path: string, body?: unknown, project 
 export const api = {
   projects: () => request<Project[]>("GET", "/projects"),
   projectTemplates: () => request<ProjectTemplate[]>("GET", "/projects/templates"),
-  createProject: (body: Pick<Project, "code" | "name" | "exam_date" | "exam_questions" | "exam_minutes"> & { domains: DomainInput[]; copy_tools_from: number | null }) =>
+  createProject: (body: Pick<Project, "code" | "name" | "kind" | "exam_date" | "exam_questions" | "exam_minutes"> & { domains: DomainInput[]; modules: ModuleInput[]; copy_tools_from: number | null }) =>
     request<Project>("POST", "/projects", body),
   updateProject: (id: number, body: ProjectUpdate) => request<Project>("PATCH", `/projects/${id}`, body),
   activateProject: (id: number) => request<void>("POST", `/projects/${id}/activate`),
@@ -337,6 +397,22 @@ export const api = {
   updateDomain: (id: number, body: { name: string; code?: string | null; weight: number }) =>
     request<Domain>("PUT", `/domains/${id}`, body),
   deleteDomain: (id: number) => request<void>("DELETE", `/domains/${id}`),
+
+  moveDomain: (id: number, delta: -1 | 1) => request<void>("POST", `/domains/${id}/move`, { delta }),
+
+  /** En el orden del curso. */
+  lessons: () => request<Lesson[]>("GET", "/lessons"),
+  createLesson: (body: { domain_id: number; title: string }) => request<Lesson>("POST", "/lessons", body),
+  addSyllabus: (modules: ModuleInput[]) =>
+    request<{ modules: number; lessons: number; skipped: number }>("POST", "/lessons/bulk", { modules }),
+  updateLesson: (id: number, body: { title?: string; done?: boolean }) => request<Lesson>("PATCH", `/lessons/${id}`, body),
+  moveLesson: (id: number, delta: -1 | 1) => request<void>("POST", `/lessons/${id}/move`, { delta }),
+  deleteLesson: (id: number) => request<void>("DELETE", `/lessons/${id}`),
+
+  practices: () => request<Practice[]>("GET", "/practices"),
+  createPractice: (body: PracticeInput) => request<Practice>("POST", "/practices", body),
+  updatePractice: (id: number, body: Partial<PracticeInput>) => request<Practice>("PATCH", `/practices/${id}`, body),
+  deletePractice: (id: number) => request<void>("DELETE", `/practices/${id}`),
 
   tools: (project?: number) => request<Tool[]>("GET", "/tools", undefined, project),
   createTool: (body: ToolInput) => request<Tool>("POST", "/tools", body),
@@ -354,7 +430,8 @@ export const api = {
     request<StudySession>("POST", "/sessions/start", body),
   pauseSession: (id: number) => request<StudySession>("POST", `/sessions/${id}/pause`),
   resumeSession: (id: number) => request<StudySession>("POST", `/sessions/${id}/resume`),
-  stopSession: (id: number, body: { notes?: string; topic?: string }) =>
+  /** Termina el temporizador; los datos que se manden reemplazan a los que tenía. */
+  stopSession: (id: number, body: Partial<{ topic: string; notes: string; kind: Kind; tool_id: number | null; domain_id: number | null }>) =>
     request<StudySession>("POST", `/sessions/${id}/stop`, body),
   createSession: (body: {
     started_at: string;

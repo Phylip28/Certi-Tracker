@@ -119,15 +119,16 @@ def stop_session(session_id: int, body: SessionStop, project: CurrentProject, db
     s = get_or_404(db, project, StudySession, session_id, "Sesión")
     if s.ended_at is not None:
         raise HTTPException(409, "La sesión ya terminó")
+    check_refs(db, project, tool_id=body.tool_id, domain_id=body.domain_id)
     now = now_utc()
     if s.paused_at is not None:
         s.paused_seconds += int((now - as_utc(s.paused_at)).total_seconds())
         s.paused_at = None
     s.ended_at = now
-    if body.notes is not None:
-        s.notes = body.notes
-    if body.topic is not None:
-        s.topic = body.topic
+    for key, value in body.model_dump(exclude_unset=True).items():
+        # Herramienta y dominio se pueden quitar; lo demás no puede quedar en NULL.
+        if value is not None or key in ("tool_id", "domain_id"):
+            setattr(s, key, value)
     db.commit()
     return to_out(s)
 

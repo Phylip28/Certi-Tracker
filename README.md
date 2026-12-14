@@ -9,12 +9,19 @@ Reemplaza a Anki, la hoja de cálculo y las notas sueltas. Todo queda en un solo
 | Sección | Qué hace |
 |---|---|
 | **Inicio** | Meta y cuenta regresiva al examen, preparación estimada, horas totales y de la semana, avance de la meta diaria, racha, barras por día de los últimos 7 (teoría / práctica / evaluación), con flechas para ver semanas anteriores, tiempo por dominio, repasos pendientes y próximas fechas límite. |
-| **Sesiones** | Temporizador con pausa. Cada sesión guarda tema, herramienta, dominio, tipo y una nota de lo que aprendiste. El tipo sale de la herramienta, pero lo puedes cambiar. También puedes registrar sesiones a mano. |
+| **Sesiones** | Temporizador con pausa. Puedes iniciarlo sin llenar nada: al terminar, un modal te pide los datos antes de guardar, con el reloj en pausa. Cada sesión guarda tema, herramienta, dominio, tipo y una nota de lo que aprendiste. El tipo sale de la herramienta, pero lo puedes cambiar. También puedes registrar sesiones a mano. |
 | **Exámenes** | Registro de cada simulacro que presentas: fuente, cantidad de preguntas, tiempo y puntaje final. El desglose por dominio es opcional. Incluye el puntaje reciente (últimos 3, pesos 3-2-1), el mejor puntaje, el ritmo por pregunta comparado con el examen real y la evolución en el tiempo. Desde cada examen anotas sus preguntas **falladas** o **dudosas**. Las repeticiones de un simulacro se guardan, pero no cuentan. |
 | **Errores** | Lista compacta de todas las preguntas falladas o dudosas (de exámenes o de otras fuentes), con una línea por pregunta. Al hacer clic se despliegan tu respuesta, la correcta y el patrón. Puedes filtrar por estado, dominio, servicio, fuente o texto, y ver los servicios donde más fallas. Cada pregunta es también una tarjeta de repaso espaciado (Leitner: 1 → 3 → 7 → 14 → 30 días). |
+| **Contenido** (cursos) | El temario: módulos con sus lecciones para ir marcando. Se pega completo de una vez (una línea por módulo y las lecciones debajo, con guion o sangría) o se escribe a mano, y se puede reordenar. Pegarlo de nuevo solo suma lo que falte. |
+| **Prácticas** (cursos) | Ejercicios y proyectos del curso: estado (pendiente, en curso, hecha), módulo, enlace al repositorio y notas. |
 | **Ajustes → Herramientas** | Tarjetas con imagen (la subes tú, o se usa un ícono según el tipo), tipo de sesión, fase y tiempo registrado. |
 | **Proyectos** | Uno por certificación, curso o lo que prepares, con sus sesiones, exámenes, errores, herramientas, dominios y fechas. Se cambia de proyecto con el selector de la barra lateral. Les pones el nombre que quieras y escribes tus temas, o partes de una plantilla con los dominios oficiales (AWS, Kubernetes, Google Cloud). También puedes copiar las herramientas de otro. |
-| **Ajustes** | Fecha del examen, meta diaria, puntaje objetivo, **dominios** (vienen los oficiales; se pueden renombrar, reponderar, borrar y agregar), fechas límite y respaldo/restauración en JSON (de todos los proyectos). |
+| **Ajustes** | Tipo de proyecto, fecha del examen o fecha meta, meta diaria, puntaje objetivo, **dominios** (vienen los oficiales; se pueden renombrar, reponderar, borrar y agregar), fechas límite y respaldo/restauración en JSON (de todos los proyectos). |
+
+**Dos tipos de proyecto.** Una **certificación** tiene Exámenes y Errores, y su inicio muestra la preparación y los
+días al examen. Un **curso** tiene Contenido y Prácticas, y su inicio muestra cuánto va, la siguiente lección y el ritmo
+para llegar a la fecha meta. El tipo se elige al crear el proyecto y se cambia en Ajustes: los dominios pasan a ser
+módulos (y al revés), y lo que el otro tipo no usa se oculta, no se borra.
 
 > **¿Por qué hay un tipo "evaluación"?** Para que las horas de simulacros no inflen la
 > práctica y el balance entre teoría y práctica siga sirviendo.
@@ -113,12 +120,13 @@ backend/
   app/
     models.py          modelo de datos (SQLAlchemy 2)
     routers/           un archivo por recurso: sessions, exams, mistakes, tools, stats, data…
-    services/          lógica pura y testeada: confianza, Leitner, duración de sesiones
+    services/          lógica pura y testeada: confianza, Leitner, temario, duración de sesiones
     seed.py            plantillas de certificación y datos iniciales (SAA-C03 y las herramientas del plan)
   alembic/             migraciones
   tests/
 frontend/
-  src/pages/           Inicio, Sesiones, Exámenes, Errores, Herramientas, Ajustes, Proyectos
+  src/pages/           Inicio, Sesiones, Exámenes, Errores, Contenido, Prácticas, Herramientas, Ajustes, Proyectos
+  src/projectKinds.ts  qué secciones y textos tiene cada tipo de proyecto
   src/components/      temporizador, gráficas SVG, formulario y lista de preguntas, selects compartidos
   src/theme/tokens.css design system (colores, radios, sombras)
   nginx.conf
@@ -135,6 +143,8 @@ Decisiones a tener en cuenta:
 - **Un proyecto es una fila de `certifications`.** Todo lo demás lleva `certification_id`, y la API
   solo deja ver y referenciar lo del proyecto que viene en el encabezado `X-Project-Id` (si falta,
   el último abierto). Cada pestaña manda el suyo, así que puedes tener dos proyectos abiertos a la vez.
+- **Un módulo de un curso es un `Domain`.** Así las sesiones y el tiempo por tema funcionan igual en los dos tipos, y
+  cambiar el tipo de un proyecto no mueve datos. Las lecciones y las prácticas cuelgan de él.
 - **Los cálculos se hacen en Python, no en SQL.** El volumen de datos es pequeño, y así
   la lógica no depende del motor de base de datos. Eso facilita migrar a la nube.
 

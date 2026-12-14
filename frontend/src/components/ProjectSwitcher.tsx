@@ -1,12 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { daysLabel } from "../format";
+import { PROJECT_KINDS } from "../projectKinds";
 import { useStore } from "../store";
-
-function examLabel(left: number | null): string {
-  if (left == null) return "Sin fecha de examen";
-  return left < 0 ? "El examen ya pasó" : `Examen ${daysLabel(left)}`;
-}
 
 /** Proyecto abierto, siempre a la vista. Al pulsarlo se elige otro o se crea uno. */
 export function ProjectSwitcher() {
@@ -49,7 +44,7 @@ export function ProjectSwitcher() {
       >
         <span className="switcher-text">
           <span className="switcher-code">{cert.code}</span>
-          <span className="switcher-sub">{examLabel(cert.days_to_exam)}</span>
+          <span className="switcher-sub">{PROJECT_KINDS[cert.kind].status(cert)}</span>
         </span>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <path d="m8 9.5 4-4 4 4M8 14.5l4 4 4-4" />

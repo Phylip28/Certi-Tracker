@@ -28,6 +28,11 @@ SESSION_KINDS = ("teoria", "practica", "evaluacion")
 # Estado de una pregunta anotada: la fallaste o la acertaste sin estar seguro.
 QUESTION_STATUSES = ("fallada", "dudosa")
 
+# Tipo de proyecto: decide qué secciones tiene. Cambiarlo no borra nada, solo oculta.
+PROJECT_KINDS = ("certificacion", "curso")
+
+PRACTICE_STATUSES = ("pendiente", "en_curso", "hecha")
+
 
 def utcnow() -> datetime:
     return datetime.now(timezone.utc)
@@ -44,7 +49,8 @@ class Certification(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     code: Mapped[str] = mapped_column(String(60), unique=True)  # nombre del proyecto, lo elige el usuario
     name: Mapped[str] = mapped_column(String(120), default="")  # certificación o curso, opcional
-    exam_date: Mapped[date | None] = mapped_column(Date)
+    kind: Mapped[str] = mapped_column(String(20), default="certificacion")
+    exam_date: Mapped[date | None] = mapped_column(Date)  # en un curso, la fecha meta para terminarlo
     target_score: Mapped[int] = mapped_column(Integer, default=80)  # % en simulacros
     daily_goal_minutes: Mapped[int] = mapped_column(Integer, default=90)
     # Formato del examen real: de aquí salen el ritmo de referencia y las preguntas por defecto.
@@ -59,7 +65,7 @@ class Certification(Base):
 
 
 class Domain(Base):
-    """Dominio oficial del examen, con su peso en la nota."""
+    """Dominio oficial del examen, con su peso en la nota. En un curso es un módulo, sin peso."""
 
     __tablename__ = "domains"
 
@@ -181,6 +187,34 @@ class Mistake(Base):
     tool: Mapped[Tool | None] = relationship()
     domain: Mapped[Domain | None] = relationship()
     exam: Mapped[Exam | None] = relationship(back_populates="questions")
+
+
+class Lesson(Base):
+    """Lección de un curso. Si `done_at` es NULL, falta por ver."""
+
+    __tablename__ = "lessons"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    certification_id: Mapped[int] = mapped_column(ForeignKey("certifications.id"))
+    domain_id: Mapped[int] = mapped_column(ForeignKey("domains.id", ondelete="CASCADE"), index=True)  # módulo
+    title: Mapped[str] = mapped_column(String(200))
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class Practice(Base):
+    """Ejercicio o proyecto de un curso."""
+
+    __tablename__ = "practices"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    certification_id: Mapped[int] = mapped_column(ForeignKey("certifications.id"))
+    domain_id: Mapped[int | None] = mapped_column(ForeignKey("domains.id", ondelete="SET NULL"))  # módulo
+    title: Mapped[str] = mapped_column(String(200))
+    status: Mapped[str] = mapped_column(String(20), default="pendiente")
+    url: Mapped[str | None] = mapped_column(String(500))  # repositorio o enunciado
+    notes: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
 class Deadline(Base):

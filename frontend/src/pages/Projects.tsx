@@ -1,10 +1,14 @@
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { api, type DomainInput, type Project, type ProjectTemplate } from "../api";
+import { api, type DomainInput, type Project, type ProjectKind, type ProjectTemplate } from "../api";
 import { ErrorBox } from "../components/common";
 import { useConfirm, useDirty, useDiscardGuard } from "../components/ConfirmDialog";
+import { ProjectKindPicker } from "../components/ProjectKindPicker";
+import { SyllabusField } from "../components/SyllabusField";
 import { daysLabel, fmtDate, fmtHours, fmtPct, plural } from "../format";
+import { PROJECT_KINDS } from "../projectKinds";
 import { useAction, useLoad, useStore } from "../store";
+import { parseSyllabus } from "../syllabus";
 
 /** «Redes 20 %», «Redes: 20%» o solo «Redes»: un tema por línea, con su peso si se sabe. */
 function parseDomains(text: string): DomainInput[] {
@@ -34,11 +38,14 @@ function CreateForm({ onClose }: { onClose: () => void }) {
   const { busy, error, setError, run } = useAction();
   const navigate = useNavigate();
   const discard = useDiscardGuard();
-  const [f, setF] = useState({ code: "", name: "", exam_date: "", domains: "", copy_tools_from: "" });
+  const [f, setF] = useState({ code: "", name: "", exam_date: "", domains: "", syllabus: "", copy_tools_from: "" });
+  const [kind, setKind] = useState<ProjectKind>("certificacion");
+  const info = PROJECT_KINDS[kind];
+  const course = kind === "curso";
   const [template, setTemplate] = useState<ProjectTemplate | null>(null);
   const set = (patch: Partial<typeof f>) => setF((x) => ({ ...x, ...patch }));
   const domains = parseDomains(f.domains);
-  const dirty = Boolean(f.code.trim() || f.name.trim() || f.exam_date || f.domains.trim());
+  const dirty = Boolean(f.code.trim() || f.name.trim() || f.exam_date || f.domains.trim() || f.syllabus.trim());
 
   /** Rellena lo que esté vacío o venga de la plantilla anterior; lo que escribió el usuario se respeta. */
   function pickTemplate(next: ProjectTemplate | null) {
@@ -57,16 +64,21 @@ function CreateForm({ onClose }: { onClose: () => void }) {
       className="card stack"
       onSubmit={(e) => {
         e.preventDefault();
-        const heavy = domains.find((d) => d.weight > 1);
+        // Solo cuenta lo del tipo elegido: lo escrito en el otro se queda ahí por si se vuelve.
+        const syllabus = parseSyllabus(f.syllabus);
+        if (course && syllabus.error) return setError(syllabus.error);
+        const heavy = !course && domains.find((d) => d.weight > 1);
         if (heavy) return setError(`El peso de «${heavy.name}» no puede pasar de 100 %.`);
         run(async () => {
           const p = await api.createProject({
             code: f.code,
             name: f.name,
+            kind,
             exam_date: f.exam_date || null,
-            exam_questions: template?.exam_questions ?? null,
-            exam_minutes: template?.exam_minutes ?? null,
-            domains,
+            exam_questions: course ? null : (template?.exam_questions ?? null),
+            exam_minutes: course ? null : (template?.exam_minutes ?? null),
+            domains: course ? [] : domains,
+            modules: course ? syllabus.modules : [],
             copy_tools_from: f.copy_tools_from ? Number(f.copy_tools_from) : null,
           });
           await switchProject(p.id);
@@ -76,12 +88,13 @@ function CreateForm({ onClose }: { onClose: () => void }) {
       }}
     >
       <h2>Nuevo proyecto</h2>
+      <ProjectKindPicker value={kind} onChange={setKind} />
       <div className="row">
         <label className="field" style={{ flex: 2 }}>Nombre del proyecto<input autoFocus required maxLength={60} placeholder="Como tú quieras llamarlo" value={f.code} onChange={(e) => set({ code: e.target.value })} /></label>
-        <label className="field">Fecha del examen (opcional)<input type="date" value={f.exam_date} onChange={(e) => set({ exam_date: e.target.value })} /></label>
+        <label className="field">{info.dateLabel} (opcional)<input type="date" value={f.exam_date} onChange={(e) => set({ exam_date: e.target.value })} /></label>
       </div>
       <div className="row">
-        <label className="field">
+        {!course && <label className="field">
           Plantilla (opcional)
           <select value={template?.code ?? ""} onChange={(e) => pickTemplate(templates?.find((t) => t.code === e.target.value) ?? null)}>
             <option value="">Sin plantilla</option>
@@ -91,8 +104,8 @@ function CreateForm({ onClose }: { onClose: () => void }) {
               </optgroup>
             ))}
           </select>
-        </label>
-        <label className="field">Certificación o curso (opcional)<input maxLength={120} placeholder="Nombre oficial, si tiene" value={f.name} onChange={(e) => set({ name: e.target.value })} /></label>
+        </label>}
+        <label className="field">{info.nameLabel}<input maxLength={120} placeholder={info.namePlaceholder} value={f.name} onChange={(e) => set({ name: e.target.value })} /></label>
         {projects.length > 0 && (
           <label className="field">
             Herramientas
@@ -103,16 +116,22 @@ function CreateForm({ onClose }: { onClose: () => void }) {
           </label>
         )}
       </div>
-      <label className="field">
-        Temas o dominios (opcional)
-        <textarea
-          rows={Math.min(10, Math.max(4, domains.length + 1))}
-          placeholder={"Comprensión oral 25 %\nLectura 25 %\nEscritura 50 %"}
-          value={f.domains}
-          onChange={(e) => set({ domains: e.target.value })}
-        />
-      </label>
-      <p className="small muted" style={{ margin: 0 }}>{domainsHint(domains)}</p>
+      {course ? (
+        <SyllabusField label="Temario (opcional)" value={f.syllabus} onChange={(syllabus) => set({ syllabus })} />
+      ) : (
+        <>
+          <label className="field">
+            Temas o dominios (opcional)
+            <textarea
+              rows={Math.min(10, Math.max(4, domains.length + 1))}
+              placeholder={"Comprensión oral 25 %\nLectura 25 %\nEscritura 50 %"}
+              value={f.domains}
+              onChange={(e) => set({ domains: e.target.value })}
+            />
+          </label>
+          <p className="small muted" style={{ margin: 0 }}>{domainsHint(domains)}</p>
+        </>
+      )}
       <ErrorBox error={error} />
       <div className="row">
         <button type="submit" className="primary" disabled={busy || !f.code.trim()}>{busy ? "Creando…" : "Crear proyecto"}</button>
@@ -124,6 +143,7 @@ function CreateForm({ onClose }: { onClose: () => void }) {
 
 function EditForm({ p, onClose }: { p: Project; onClose: () => void }) {
   const { bump, notify } = useStore();
+  const info = PROJECT_KINDS[p.kind];
   const { busy, error, run } = useAction();
   const discard = useDiscardGuard();
   const [f, setF] = useState({ code: p.code, name: p.name, exam_date: p.exam_date ?? "" });
@@ -144,8 +164,8 @@ function EditForm({ p, onClose }: { p: Project; onClose: () => void }) {
     >
       <div className="row">
         <label className="field" style={{ flex: 1.5 }}>Nombre del proyecto<input autoFocus required maxLength={60} value={f.code} onChange={(e) => set({ code: e.target.value })} /></label>
-        <label className="field" style={{ flex: 1.5 }}>Certificación o curso (opcional)<input maxLength={120} value={f.name} onChange={(e) => set({ name: e.target.value })} /></label>
-        <label className="field">Fecha del examen<input type="date" value={f.exam_date} onChange={(e) => set({ exam_date: e.target.value })} /></label>
+        <label className="field" style={{ flex: 1.5 }}>{info.nameLabel}<input maxLength={120} value={f.name} onChange={(e) => set({ name: e.target.value })} /></label>
+        <label className="field">{info.dateLabel}<input type="date" value={f.exam_date} onChange={(e) => set({ exam_date: e.target.value })} /></label>
       </div>
       <ErrorBox error={error} />
       <div className="row">
@@ -163,6 +183,17 @@ function ProjectRow({ p, onEdit }: { p: Project; onEdit: () => void }) {
   const navigate = useNavigate();
   const current = p.id === cert?.id;
   const left = p.days_to_exam;
+  const info = PROJECT_KINDS[p.kind];
+  const course = p.kind === "curso";
+  const progress = p.lessons_total ? p.lessons_done / p.lessons_total : null;
+  // Al borrar se nombra todo lo que hay, también lo que este tipo de proyecto no muestra.
+  const contents = [
+    `${plural(p.sessions_count, "sesión", "sesiones")} (${fmtHours(p.minutes)} h)`,
+    (!course || p.exams_count) && plural(p.exams_count, "examen", "exámenes"),
+    (!course || p.questions_count) && plural(p.questions_count, "pregunta", "preguntas"),
+    (course || p.lessons_total) && plural(p.lessons_total, "lección", "lecciones"),
+    (course || p.practices_count) && plural(p.practices_count, "práctica", "prácticas"),
+  ].filter(Boolean);
 
   async function remove() {
     const ok = await confirm({
@@ -170,9 +201,7 @@ function ProjectRow({ p, onEdit }: { p: Project; onEdit: () => void }) {
       body: (
         <>
           <p>
-            Se borra todo lo que contiene: {plural(p.sessions_count, "sesión", "sesiones")} ({fmtHours(p.minutes)} h),{" "}
-            {plural(p.exams_count, "examen", "exámenes")}, {plural(p.questions_count, "pregunta", "preguntas")}, y sus dominios,
-            herramientas y fechas.
+            Se borra todo lo que contiene: {contents.join(", ")}, y sus {info.group.many}, herramientas y fechas.
           </p>
           <p>Los demás proyectos no cambian. Si puedes necesitarlo, descarga antes un respaldo en Ajustes.</p>
         </>
@@ -194,28 +223,36 @@ function ProjectRow({ p, onEdit }: { p: Project; onEdit: () => void }) {
         <div>
           <div className="row" style={{ gap: 8 }}>
             <h2>{p.code}</h2>
+            <span className="badge">{info.label}</span>
             {current && <span className="badge good">✓ Abierto</span>}
           </div>
           {p.name && <div className="small muted">{p.name}</div>}
           <div className="small" style={{ marginTop: 6 }}>
             {left == null
-              ? <span className="muted">Sin fecha de examen</span>
+              ? <span className="muted">{info.noDate}</span>
               : <>{fmtDate(p.exam_date!, { day: "numeric", month: "long", year: "numeric" })} <span className="muted">({left < 0 ? "ya pasó" : daysLabel(left)})</span></>}
           </div>
         </div>
         <div>
           <div className="small project-ready">
-            <span className="muted">Preparación</span>
-            <span className="num"><strong>{fmtPct(p.readiness)}</strong> <span className="muted">de {p.target_score} %</span></span>
+            <span className="muted">{course ? "Avance" : "Preparación"}</span>
+            <span className="num">
+              <strong>{fmtPct(course ? progress : p.readiness)}</strong>{" "}
+              {!course && <span className="muted">de {p.target_score} %</span>}
+            </span>
           </div>
           <div className="conf-track" aria-hidden>
-            <div className="conf-fill" style={{ width: `${Math.min(1, p.readiness ?? 0) * 100}%` }} />
-            <div className="conf-target" style={{ left: `${p.target_score}%` }} />
+            <div className="conf-fill" style={{ width: `${Math.min(1, (course ? progress : p.readiness) ?? 0) * 100}%` }} />
+            {!course && <div className="conf-target" style={{ left: `${p.target_score}%` }} />}
           </div>
         </div>
         <div className="small num project-totals">
           <div><strong>{fmtHours(p.minutes)} h</strong> en {plural(p.sessions_count, "sesión", "sesiones")}</div>
-          <div className="muted">{plural(p.exams_count, "examen", "exámenes")}, {plural(p.questions_count, "pregunta", "preguntas")}</div>
+          <div className="muted">
+            {course
+              ? `${plural(p.lessons_total, "lección", "lecciones")}, ${plural(p.practices_count, "práctica", "prácticas")}`
+              : `${plural(p.exams_count, "examen", "exámenes")}, ${plural(p.questions_count, "pregunta", "preguntas")}`}
+          </div>
         </div>
         <div className="row project-actions">
           {!current && (
@@ -251,7 +288,7 @@ export function Projects() {
       <div className="page-head">
         <div>
           <h1>Proyectos</h1>
-          <p className="muted">Uno por cada cosa que preparas: una certificación, un curso, un idioma. Cada proyecto tiene sus propias sesiones, exámenes, errores, herramientas y ajustes.</p>
+          <p className="muted">Uno por cada cosa que preparas: una certificación, un curso, un idioma. Cada proyecto tiene sus propios datos, y su tipo decide qué secciones ves.</p>
         </div>
         {!creating && <button className="primary" onClick={() => setParams("nuevo")}>+ Nuevo proyecto</button>}
       </div>

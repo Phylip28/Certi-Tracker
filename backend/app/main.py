@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.db import SessionLocal, get_db
-from app.routers import data, deadlines, domains, exams, mistakes, projects, sessions, stats, tools
+from app.routers import data, deadlines, domains, exams, lessons, mistakes, practices, projects, sessions, stats, tools
 from app.seed import seed
 
 
@@ -34,7 +34,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-for r in (projects, domains, tools, sessions, exams, mistakes, deadlines, stats, data):
+for r in (projects, domains, tools, sessions, exams, mistakes, lessons, practices, deadlines, stats, data):
     app.include_router(r.router)
 
 

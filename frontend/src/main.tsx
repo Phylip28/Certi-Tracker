@@ -7,6 +7,7 @@ import { Content } from "./pages/Content";
 import { Dashboard } from "./pages/Dashboard";
 import { Exams } from "./pages/Exams";
 import { Mistakes } from "./pages/Mistakes";
+import { Practices } from "./pages/Practices";
 import { Sessions } from "./pages/Sessions";
 import { Projects } from "./pages/Projects";
 import { Settings } from "./pages/Settings";
@@ -64,6 +65,7 @@ const NAV_ICON: Record<string, ReactNode> = {
   examenes: <><rect x="8.5" y="2.5" width="7" height="4" rx="1" /><path d="M15.5 4.5H18a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 20V6A1.5 1.5 0 0 1 6 4.5h2.5" /><path d="m9 14 2 2 4-4" /></>,
   errores: <><path d="M3.5 12a8.5 8.5 0 0 1 14.6-5.9L20.5 8.5" /><path d="M20.5 3.5v5h-5" /><path d="M20.5 12a8.5 8.5 0 0 1-14.6 5.9L3.5 15.5" /><path d="M8.5 15.5h-5v5" /></>,
   contenido: <><path d="m3.5 6 1.5 1.5L8 4.5M3.5 13 5 14.5l3-3" /><path d="M11.5 6h9M11.5 13h9M11.5 20h9" /><circle cx="5.5" cy="20" r="1.2" /></>,
+  practicas: <><rect x="3" y="4.5" width="18" height="15" rx="2" /><path d="m7 9.5 3 2.8-3 2.8M13 15.2h4" /></>,
   ajustes: <><path d="M12 2.8l1.5 2.7 3-.6.9 2.9 2.9.9-.6 3L22 12l-2.3 1.3.6 3-2.9.9-.9 2.9-3-.6L12 21.2l-1.5-2.7-3 .6-.9-2.9-2.9-.9.6-3L2 12l2.3-1.3-.6-3 2.9-.9.9-2.9 3 .6z" /><circle cx="12" cy="12" r="3.2" /></>,
 };
 
@@ -86,6 +88,7 @@ const SECTIONS: Record<Section, { label: string; page: ReactNode }> = {
   examenes: { label: "Exámenes", page: <Exams /> },
   errores: { label: "Errores", page: <Mistakes /> },
   contenido: { label: "Contenido", page: <Content /> },
+  practicas: { label: "Prácticas", page: <Practices /> },
 };
 
 const TITLES: Record<string, string> = {

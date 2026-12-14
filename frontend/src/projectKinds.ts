@@ -6,7 +6,7 @@ import { daysLabel, plural } from "./format";
 import { useStore } from "./store";
 
 /** Secciones propias de un tipo. Inicio, Sesiones y Ajustes las tienen todos. */
-export type Section = "examenes" | "errores" | "contenido";
+export type Section = "examenes" | "errores" | "contenido" | "practicas";
 
 export interface KindInfo {
   label: string;
@@ -44,7 +44,7 @@ export const PROJECT_KINDS: Record<ProjectKind, KindInfo> = {
   curso: {
     label: "Curso",
     hint: "Para seguir un temario: lecciones por módulo, prácticas y cuánto te falta para terminar.",
-    sections: ["contenido"],
+    sections: ["contenido", "practicas"],
     group: { one: "módulo", title: "Módulo", many: "módulos", none: "Sin módulo", showCode: false },
     nameLabel: "Curso o plataforma (opcional)",
     namePlaceholder: "Dónde lo tomas o su nombre completo",

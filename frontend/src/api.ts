@@ -200,6 +200,27 @@ export interface Lesson {
   done_at: string | null;
 }
 
+export type PracticeStatus = "pendiente" | "en_curso" | "hecha";
+
+export const PRACTICE_STATUS: Record<PracticeStatus, { one: string; many: string }> = {
+  pendiente: { one: "Pendiente", many: "Pendientes" },
+  en_curso: { one: "En curso", many: "En curso" },
+  hecha: { one: "Hecha", many: "Hechas" },
+};
+
+export interface Practice {
+  id: number;
+  title: string;
+  status: PracticeStatus;
+  /** Módulo. */
+  domain_id: number | null;
+  url: string | null;
+  notes: string;
+  created_at: string;
+}
+
+export type PracticeInput = Omit<Practice, "id" | "created_at">;
+
 export interface Deadline {
   id: number;
   label: string;
@@ -377,6 +398,11 @@ export const api = {
   updateLesson: (id: number, body: { title?: string; done?: boolean }) => request<Lesson>("PATCH", `/lessons/${id}`, body),
   moveLesson: (id: number, delta: -1 | 1) => request<void>("POST", `/lessons/${id}/move`, { delta }),
   deleteLesson: (id: number) => request<void>("DELETE", `/lessons/${id}`),
+
+  practices: () => request<Practice[]>("GET", "/practices"),
+  createPractice: (body: PracticeInput) => request<Practice>("POST", "/practices", body),
+  updatePractice: (id: number, body: Partial<PracticeInput>) => request<Practice>("PATCH", `/practices/${id}`, body),
+  deletePractice: (id: number) => request<void>("DELETE", `/practices/${id}`),
 
   tools: (project?: number) => request<Tool[]>("GET", "/tools", undefined, project),
   createTool: (body: ToolInput) => request<Tool>("POST", "/tools", body),

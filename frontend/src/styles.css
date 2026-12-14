@@ -451,6 +451,15 @@ input[type="radio"], input[type="checkbox"] { accent-color: var(--primary); }
 .module .syllabus-edit.title > input { font-weight: 650; }
 .lessons .empty { text-align: left; padding: 6px 10px; }
 
+/* --- Prácticas de un curso -------------------------------------------------------- */
+.practice-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px 24px; padding: 14px 0; }
+.practice-row + .practice-row, .practice-edit + .practice-row, .practice-row + .practice-edit { border-top: 1px solid var(--border); }
+.practice-row > :first-child { min-width: 0; overflow-wrap: anywhere; }
+.practice-title { font-weight: 600; }
+.practice-row p { margin: 6px 0 0; }
+.practice-actions { flex: none; flex-wrap: nowrap; gap: 4px; }
+.practice-edit { padding: 14px 0; }
+
 /* --- Herramientas -------------------------------------------------------------- */
 .tool-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 16px; }
 .tool-card .tool-open {
@@ -565,6 +574,10 @@ details summary { cursor: pointer; color: var(--primary-ink); font-size: 0.9rem;
   .project-row { grid-template-columns: minmax(0, 1fr); padding: 14px 0; }
   .project-actions .soft { flex: 1; }
   .kind-picker { grid-template-columns: 1fr; }
+  .practice-row { flex-direction: column; }
+  .practice-actions { width: 100%; }
+  .practice-actions button { min-height: 44px; }
+  .practice-actions button:first-child { flex: 1; }
   .lessons { padding-left: 0; }
   .icon-btn { width: 44px; height: 44px; }
   .syllabus-edit { gap: 0; }

@@ -169,8 +169,13 @@ class SessionUpdate(BaseModel):
 
 
 class SessionStop(BaseModel):
+    """Datos con los que se cierra la sesión. Lo que no venga queda como estaba."""
+
+    kind: Kind | None = None
     notes: str | None = None
-    topic: str | None = None
+    topic: str | None = Field(None, max_length=200)
+    tool_id: int | None = None
+    domain_id: int | None = None
 
 
 class SessionOut(ORM):

@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { api, KIND_LABEL, type Kind } from "../api";
 import { fmtClock, fmtDateTime, fmtMinutes } from "../format";
 import { useAction, useElapsed, useStore } from "../store";
 import { useProjectKind } from "../projectKinds";
 import { DomainSelect, ErrorBox, KindBadge, KindSelect, ToolSelect, useNames } from "./common";
+import { FinishSessionDialog, type SessionDraft } from "./FinishSessionDialog";
 
 export function TimerPanel() {
   const { active, setActive, bump, tools, notify, cert, projects, switchProject } = useStore();
@@ -16,6 +17,11 @@ export function TimerPanel() {
   const [kind, setKind] = useState<Kind | "">("");
   const [notes, setNotes] = useState("");
   const { busy, error, run } = useAction();
+  // Modal para completar los datos al terminar. `resume`: si al volver hay que reanudar el reloj.
+  const [finishing, setFinishing] = useState<{ resume: boolean } | null>(null);
+  // Lo escrito en el modal, si se volvió al temporizador sin guardar.
+  const [draft, setDraft] = useState<(SessionDraft & { session: number }) | null>(null);
+  const stopRef = useRef<HTMLButtonElement>(null);
 
   const autoKind = toolId != null ? tools.find((t) => t.id === toolId)?.default_kind : undefined;
 
@@ -116,22 +122,42 @@ export function TimerPanel() {
           </button>
         )}
         <button
+          ref={stopRef}
           className="primary"
           disabled={busy}
           onClick={() =>
             run(async () => {
-              const saved = await api.stopSession(active.id, { notes });
-              setActive(null);
-              setNotes("");
-              setTopic("");
-              bump();
-              notify(`Sesión guardada: ${fmtMinutes(saved.elapsed_seconds / 60)}`);
+              // En pausa: el rato de llenar los datos no cuenta, y si se cierra la pestaña no se pierde nada.
+              if (!active.is_paused) setActive(await api.pauseSession(active.id));
+              setFinishing({ resume: !active.is_paused });
             })
           }
         >
           ■ Terminar y guardar
         </button>
       </div>
+      {finishing && (
+        <FinishSessionDialog
+          session={active}
+          initial={{ ...(draft?.session === active.id ? draft : active), notes }}
+          onSaved={(saved) => {
+            setFinishing(null);
+            setDraft(null);
+            setActive(null);
+            setNotes("");
+            setTopic("");
+            bump();
+            notify(`Sesión guardada: ${fmtMinutes(saved.elapsed_seconds / 60)}`);
+          }}
+          onCancel={async (d) => {
+            setFinishing(null);
+            setDraft({ ...d, session: active.id });
+            setNotes(d.notes);
+            if (finishing.resume) await run(async () => setActive(await api.resumeSession(active.id)));
+            requestAnimationFrame(() => stopRef.current?.focus());
+          }}
+        />
+      )}
     </div>
   );
 }

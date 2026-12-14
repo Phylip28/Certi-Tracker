@@ -318,6 +318,7 @@ kbd {
   padding: 0; border: 0; background: transparent; color: var(--text);
   width: min(460px, calc(100vw - 24px)); max-width: none; max-height: calc(100dvh - 24px);
 }
+.modal-form { width: min(560px, calc(100vw - 24px)); }
 .modal::backdrop { background: var(--scrim); }
 .modal[open] { animation: modal-in 0.16s ease-out; }
 .modal[open]::backdrop { animation: fade-in 0.16s ease-out; }

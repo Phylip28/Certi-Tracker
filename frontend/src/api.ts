@@ -430,7 +430,8 @@ export const api = {
     request<StudySession>("POST", "/sessions/start", body),
   pauseSession: (id: number) => request<StudySession>("POST", `/sessions/${id}/pause`),
   resumeSession: (id: number) => request<StudySession>("POST", `/sessions/${id}/resume`),
-  stopSession: (id: number, body: { notes?: string; topic?: string }) =>
+  /** Termina el temporizador; los datos que se manden reemplazan a los que tenía. */
+  stopSession: (id: number, body: Partial<{ topic: string; notes: string; kind: Kind; tool_id: number | null; domain_id: number | null }>) =>
     request<StudySession>("POST", `/sessions/${id}/stop`, body),
   createSession: (body: {
     started_at: string;

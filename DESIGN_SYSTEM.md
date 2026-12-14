@@ -132,6 +132,8 @@ Antes de sumar una quinta sección, revisa si cabe dentro de una que ya existe.
   conserva, y el botón repite el verbo («Borrar sesión»). En las destructivas el botón es rojo
   (`button.destructive`) y el foco empieza en «Cancelar». Esc o un clic fuera cancelan, y el foco
   vuelve al botón que lo abrió. En móvil sale desde abajo con botones a lo ancho.
+- **Al terminar una sesión** se abre un modal con sus datos (`FinishSessionDialog`). Llega con lo que ya se sabía, el foco va
+  a lo primero que falta y nada es obligatorio. Esc vuelve al temporizador sin perder lo escrito; un clic fuera no lo cierra.
 - **Formularios que no se pierden**: «Cancelar» o «Cerrar» con cambios sin guardar piden descartar
   (`useDiscardGuard`); sin cambios, cierran de una.
 - **Repaso con teclado**: <kbd>Espacio</kbd> muestra la respuesta, <kbd>1</kbd> no la sabía,

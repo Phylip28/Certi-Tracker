@@ -1,4 +1,5 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
+import { useModalDialog } from "./useModalDialog";
 
 export interface ConfirmOptions {
   title: string;
@@ -43,24 +44,10 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
 }
 
 function ConfirmDialog({ opts, onClose }: { opts: ConfirmOptions; onClose: (r: ConfirmResult) => void }) {
-  const ref = useRef<HTMLDialogElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
   const okRef = useRef<HTMLButtonElement>(null);
+  const ref = useModalDialog(opts.danger ? cancelRef : okRef);
   const [checked, setChecked] = useState(opts.checkbox?.defaultChecked ?? false);
-
-  useEffect(() => {
-    const d = ref.current!;
-    // El navegador devuelve el foco al cerrar un <dialog>, pero aquí el elemento se
-    // desmonta en el mismo paso y ese retorno se pierde: lo hacemos a mano.
-    const opener = document.activeElement as HTMLElement | null;
-    // showModal: capa superior, foco atrapado dentro y Esc para cerrar.
-    d.showModal();
-    (opts.danger ? cancelRef : okRef).current?.focus();
-    return () => {
-      if (d.open) d.close();
-      if (opener?.isConnected) opener.focus();
-    };
-  }, [opts.danger]);
 
   return (
     <dialog

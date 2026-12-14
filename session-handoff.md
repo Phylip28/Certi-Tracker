@@ -3,12 +3,13 @@
 ## Verified Now
 
 - What is currently working: certifications as before; courses with syllabus, practices and their own dashboard.
-- What verification actually ran: backend tests (43), end-to-end suite (37), migration 0005 up, down and up.
+- What verification actually ran: backend tests (44), end-to-end suite (39), migration 0005 up, down and up.
 
 ## Changed This Session
 
 - Code or behavior added: `Certification.kind`, `Lesson`, `Practice`, routers `lessons` and `practices`,
   `frontend/src/projectKinds.ts` (the only place that says what each kind shows), pages `Content` and `Practices`.
+- Finishing the timer pauses it and opens `FinishSessionDialog`; `POST /sessions/{id}/stop` accepts all session data.
 - Infrastructure or harness changes: none.
 
 ## Broken Or Unverified

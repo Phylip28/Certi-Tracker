@@ -140,10 +140,11 @@ Decisiones a tener en cuenta:
 
 ## Trabajar con agentes de código
 
-Estos archivos están en la raíz y en inglés. Si usas un agente, pídele que los lea antes de empezar.
+Estos archivos están en la raíz y en inglés. Claude Code carga `CLAUDE.md` solo; a otro agente pídele que lo lea antes de empezar.
 
 | Archivo | Para qué sirve |
 |---|---|
+| [`CLAUDE.md`](CLAUDE.md) | Punto de entrada: el primer paso obligatorio y dónde está cada cosa. |
 | [`init.sh`](init.sh) | **Primer paso antes de cualquier cambio** (`./init.sh`): trae lo último de git, levanta los contenedores del perfil `test` y comprueba que funcionen. |
 | [`CONSTRAINTS.md`](CONSTRAINTS.md) | **Reglas obligatorias**: ramas y commits, revisión con Playwright y uso exclusivo del perfil `test` de Docker. |
 | [`claude-progress.md`](claude-progress.md) | Bitácora de avance: estado verificado del proyecto y registro de cada sesión. Se lee al empezar y se actualiza antes de terminar. |

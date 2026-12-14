@@ -11,7 +11,9 @@ from app.models import (
     Domain,
     Exam,
     ExamDomainResult,
+    Lesson,
     Mistake,
+    Practice,
     StudySession,
     Tool,
 )
@@ -19,6 +21,7 @@ from app.routers.exams import compute_confidence
 from app.schemas import ProjectIn, ProjectOut, ProjectUpdate, TemplateOut
 from app.seed import TEMPLATES
 from app.services.sessions import duration_minutes
+from app.services.syllabus import add_syllabus
 from app.services.timeutil import today_local
 
 router = APIRouter(prefix="/api/projects", tags=["proyectos"])
@@ -50,6 +53,11 @@ def to_out(db: Session, cert: Certification) -> ProjectOut:
             "sessions_count": len(sessions),
             "exams_count": count(Exam),
             "questions_count": count(Mistake),
+            "lessons_total": count(Lesson),
+            "lessons_done": db.scalar(
+                select(func.count(Lesson.id)).where(Lesson.certification_id == cert.id, Lesson.done_at.is_not(None))
+            ),
+            "practices_count": count(Practice),
             "readiness": compute_confidence(db, cert)["readiness"],
         }
     )
@@ -77,11 +85,13 @@ def create_project(body: ProjectIn, db: Session = Depends(get_db)):
     if body.copy_tools_from is not None:
         _get(db, body.copy_tools_from)
 
-    cert = Certification(**body.model_dump(exclude={"domains", "copy_tools_from"}), is_active=False)
+    cert = Certification(**body.model_dump(exclude={"domains", "modules", "copy_tools_from"}), is_active=False)
     db.add(cert)
     db.flush()
     for i, (name, d) in enumerate(zip(names, body.domains)):
         db.add(Domain(certification_id=cert.id, code=f"D{i + 1}", name=name, weight=d.weight, position=i))
+    db.flush()
+    add_syllabus(db, cert, body.modules)
     if body.copy_tools_from is not None:
         tools = select(Tool).where(Tool.certification_id == body.copy_tools_from, Tool.is_active.is_(True))
         for t in db.scalars(tools.order_by(Tool.id)):
@@ -131,7 +141,7 @@ def delete_project(project_id: int, db: Session = Depends(get_db)):
     was_active = cert.is_active
     exam_ids = select(Exam.id).where(Exam.certification_id == cert.id)
     db.execute(delete(ExamDomainResult).where(ExamDomainResult.exam_id.in_(exam_ids)))
-    for model in (Mistake, Exam, StudySession, Deadline, Tool, Domain):
+    for model in (Mistake, Exam, StudySession, Deadline, Tool, Lesson, Practice, Domain):
         db.execute(delete(model).where(model.certification_id == cert.id))
     db.execute(delete(Certification).where(Certification.id == cert.id))
     if was_active:

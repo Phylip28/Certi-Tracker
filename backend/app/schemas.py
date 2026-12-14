@@ -52,6 +52,9 @@ class ProjectOut(ORM):
     sessions_count: int = 0
     exams_count: int = 0
     questions_count: int = 0
+    lessons_total: int = 0
+    lessons_done: int = 0
+    practices_count: int = 0
     readiness: float | None = None
 
 
@@ -65,6 +68,7 @@ class ProjectIn(BaseModel):
     exam_questions: int | None = Field(None, ge=1, le=1000)
     exam_minutes: int | None = Field(None, ge=1, le=24 * 60)
     domains: list[DomainIn] = Field([], max_length=50)
+    modules: list["ModuleIn"] = Field([], max_length=100)  # temario, si es un curso
     copy_tools_from: int | None = None  # proyecto del que se copian las herramientas activas
 
 
@@ -73,13 +77,14 @@ class ProjectUpdate(BaseModel):
 
     code: str | None = Field(None, min_length=1, max_length=60)
     name: str | None = Field(None, max_length=120)
+    kind: ProjectKind | None = None
     exam_date: date | None = None
     target_score: int | None = Field(None, ge=1, le=100)
     daily_goal_minutes: int | None = Field(None, ge=0, le=24 * 60)
     exam_questions: int | None = Field(None, ge=1, le=1000)
     exam_minutes: int | None = Field(None, ge=1, le=24 * 60)
 
-    @field_validator("code", "name", "target_score", "daily_goal_minutes")
+    @field_validator("code", "name", "kind", "target_score", "daily_goal_minutes")
     @classmethod
     def _not_null(cls, v):
         # Se pueden omitir, pero no borrar. (No corre sobre los valores por defecto.)

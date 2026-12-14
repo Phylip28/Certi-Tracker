@@ -8,10 +8,11 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.db import get_db
 from app.deps import CurrentProject
-from app.models import SESSION_KINDS, Deadline, Mistake, StudySession, Tool
+from app.models import PRACTICE_STATUSES, SESSION_KINDS, Certification, Deadline, Mistake, Practice, StudySession, Tool
 from app.routers.exams import compute_confidence
 from app.routers.sessions import to_out
 from app.services.sessions import duration_minutes
+from app.services.syllabus import ordered_lessons
 from app.services.timeutil import local_date, now_utc, today_local
 
 router = APIRouter(prefix="/api/stats", tags=["estadísticas"])
@@ -39,6 +40,27 @@ def streaks(active_days: set[date], today: date) -> tuple[int, int]:
         best = max(best, run)
         prev = d
     return current, best
+
+
+def course_progress(db: Session, project: Certification) -> dict:
+    """Cuánto va del curso y qué sigue: la primera lección sin ver, en el orden del temario."""
+    lessons = ordered_lessons(db, project.id)
+    following = next((x for x in lessons if x.done_at is None), None)
+    modules = {d.id: d.name for d in project.domains}
+    by_status = dict(
+        db.execute(
+            select(Practice.status, func.count(Practice.id))
+            .where(Practice.certification_id == project.id)
+            .group_by(Practice.status)
+        ).all()
+    )
+    return {
+        "lessons_total": len(lessons),
+        "lessons_done": sum(x.done_at is not None for x in lessons),
+        "next_lesson": following
+        and {"id": following.id, "title": following.title, "module": modules[following.domain_id]},
+        "practices": {s: by_status.get(s, 0) for s in PRACTICE_STATUSES},
+    }
 
 
 @router.get("/dashboard")
@@ -107,7 +129,7 @@ def dashboard(project: CurrentProject, days: int = Query(30, ge=7, le=180), db: 
     ]
     unassigned = sum(v for k, v in per_domain.items() if k not in domain_names)
     if unassigned:
-        by_domain.append({"domain_id": None, "code": "—", "name": "Sin dominio", "minutes": round(unassigned, 1)})
+        by_domain.append({"domain_id": None, "code": "—", "name": "Sin módulo" if project.kind == "curso" else "Sin dominio", "minutes": round(unassigned, 1)})
 
     conf = compute_confidence(db, project)
     count_mistakes = select(func.count(Mistake.id)).where(Mistake.certification_id == project.id)
@@ -120,6 +142,7 @@ def dashboard(project: CurrentProject, days: int = Query(30, ge=7, le=180), db: 
         "certification": {
             "code": project.code,
             "name": project.name,
+            "kind": project.kind,
             "exam_date": project.exam_date.isoformat() if project.exam_date else None,
             "days_to_exam": (project.exam_date - today).days if project.exam_date else None,
             "daily_goal_minutes": project.daily_goal_minutes,
@@ -139,6 +162,7 @@ def dashboard(project: CurrentProject, days: int = Query(30, ge=7, le=180), db: 
         "readiness_trend": conf["overall"]["trend"],
         "exams_count": conf["overall"]["attempts"],
         "active_session": active,
+        "course": course_progress(db, project) if project.kind == "curso" else None,
     }
 
 

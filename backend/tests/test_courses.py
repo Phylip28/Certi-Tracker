@@ -96,3 +96,66 @@ def test_courses_are_isolated(client, course):
     for path, body in (("lessons", {"title": "x"}), ("practices", {"title": "x"})):
         r = client.post(f"/api/{path}", json={**body, "domain_id": lesson["domain_id"]}, headers=other)
         assert r.status_code == 422
+
+
+def test_create_with_syllabus_and_progress(client):
+    body = {
+        "code": "Curso", "kind": "curso", "exam_date": "2027-03-01",
+        "modules": [{"name": "A", "lessons": ["a1", "a2"]}, {"name": "B", "lessons": ["b1"]}],
+    }
+    p = client.post("/api/projects", json=body).json()
+    assert (p["kind"], p["lessons_total"], p["lessons_done"], [d["name"] for d in p["domains"]]) == ("curso", 3, 0, ["A", "B"])
+    client.headers["X-Project-Id"] = str(p["id"])
+    a1, a2, b1 = client.get("/api/lessons").json()
+
+    client.post("/api/practices", json={"title": "x", "status": "hecha"})
+    client.patch(f"/api/lessons/{b1['id']}", json={"done": True})
+    client.patch(f"/api/lessons/{a1['id']}", json={"done": True})
+    c = client.get("/api/stats/dashboard").json()["course"]
+    assert (c["lessons_done"], c["lessons_total"]) == (2, 3)
+    # Sigue la primera sin ver, aunque ya hayas visto una posterior.
+    assert c["next_lesson"] == {"id": a2["id"], "title": "a2", "module": "A"}
+    assert c["practices"] == {"pendiente": 0, "en_curso": 0, "hecha": 1}
+    client.patch(f"/api/lessons/{a2['id']}", json={"done": True})
+    assert client.get("/api/stats/dashboard").json()["course"]["next_lesson"] is None
+    assert client.post("/api/projects", json={"code": "Z", "kind": "otro"}).status_code == 422
+
+
+def test_changing_kind_loses_nothing(client):
+    p = client.get("/api/projects").json()[0]
+    url = f"/api/projects/{p['id']}"
+    assert p["kind"] == "certificacion" and client.get("/api/stats/dashboard").json()["course"] is None
+    client.post("/api/exams", json={"taken_on": "2026-12-05", "questions_total": 65, "score_pct": 70})
+    client.post("/api/mistakes", json={"question": "¿?"})
+    assert client.patch(url, json={"kind": "curso"}).json()["kind"] == "curso"
+    domain = client.get("/api/domains").json()[0]
+    client.post("/api/lessons", json={"domain_id": domain["id"], "title": "L"})
+    back = client.patch(url, json={"kind": "certificacion"}).json()
+    assert (back["exams_count"], back["questions_count"], back["lessons_total"]) == (1, 1, 1)
+    assert back["domains"] == p["domains"]
+    assert client.patch(url, json={"kind": None}).status_code == 422
+
+
+def test_delete_course_and_backup(client, course):
+    paste(client, ("A", ["a1", "a2"]))
+    client.patch(f"/api/lessons/{client.get('/api/lessons').json()[0]['id']}", json={"done": True})
+    client.post("/api/practices", json={"title": "P", "url": "https://x.co", "notes": "n"})
+    lessons, practices = client.get("/api/lessons").json(), client.get("/api/practices").json()
+    backup = client.get("/api/data/export").json()
+    assert backup["version"] == 4
+    assert client.delete(f"/api/projects/{course['id']}").status_code == 204
+
+    assert client.post("/api/data/import", json=backup).status_code == 200
+    assert client.get("/api/lessons").json() == lessons
+    assert client.get("/api/practices").json() == practices
+    assert client.get("/api/projects").json()[1]["kind"] == "curso"
+
+
+def test_v3_backup_is_all_certifications(client):
+    v3 = client.get("/api/data/export").json()
+    v3["version"] = 3
+    del v3["lessons"], v3["practices"]
+    for c in v3["certifications"]:
+        del c["kind"]
+    assert client.post("/api/data/import", json=v3).status_code == 200
+    assert client.get("/api/projects").json()[0]["kind"] == "certificacion"

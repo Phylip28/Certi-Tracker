@@ -407,6 +407,19 @@ kbd {
 .project-actions { gap: 4px; justify-content: flex-end; }
 .project-edit { padding: 16px 0; }
 
+.kind-picker { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.kind-picker legend { padding: 0; margin-bottom: 4px; font-size: 0.85rem; color: var(--text-2); }
+.kind-picker label {
+  display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; cursor: pointer;
+  border: 1px solid var(--border-strong); border-radius: var(--radius-sm); transition: border-color var(--dur-1) var(--ease), background-color var(--dur-1) var(--ease);
+}
+.kind-picker label:hover { border-color: var(--primary-ring); }
+.kind-picker label.on { border-color: var(--primary); background: var(--surface-2); }
+.kind-picker label:has(:focus-visible) { box-shadow: var(--focus-ring); }
+.kind-picker label > span { display: grid; gap: 2px; }
+input[type="radio"], input[type="checkbox"] { accent-color: var(--primary); }
+.kind-picker input { width: auto; margin: 3px 0 0; }
+
 /* --- Herramientas -------------------------------------------------------------- */
 .tool-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 16px; }
 .tool-card .tool-open {
@@ -520,6 +533,7 @@ details summary { cursor: pointer; color: var(--primary-ink); font-size: 0.9rem;
   .sidebar .nav .timer-pill { gap: 0; padding: 3px; font-size: 0; line-height: 0; background: #ffffff; }
   .project-row { grid-template-columns: minmax(0, 1fr); padding: 14px 0; }
   .project-actions .soft { flex: 1; }
+  .kind-picker { grid-template-columns: 1fr; }
   /* «Volver a hoy» va en su propia línea para no empujar las flechas. */
   .week-nav { width: 100%; justify-content: space-between; flex-wrap: wrap; }
   .week-nav .ghost { order: 1; flex-basis: 100%; min-height: 44px; }

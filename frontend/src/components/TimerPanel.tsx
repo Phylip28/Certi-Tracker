@@ -2,12 +2,14 @@ import { useState } from "react";
 import { api, KIND_LABEL, type Kind } from "../api";
 import { fmtClock, fmtDateTime, fmtMinutes } from "../format";
 import { useAction, useElapsed, useStore } from "../store";
+import { useProjectKind } from "../projectKinds";
 import { DomainSelect, ErrorBox, KindBadge, KindSelect, ToolSelect, useNames } from "./common";
 
 export function TimerPanel() {
   const { active, setActive, bump, tools, notify, cert, projects, switchProject } = useStore();
   const elapsed = useElapsed();
   const names = useNames();
+  const { group } = useProjectKind();
   const [topic, setTopic] = useState("");
   const [toolId, setToolId] = useState<number | null>(null);
   const [domainId, setDomainId] = useState<number | null>(null);
@@ -36,7 +38,7 @@ export function TimerPanel() {
         </div>
         <div className="row">
           <label className="field" style={{ flex: 2 }}>
-            Dominio
+            {group.title}
             <DomainSelect value={domainId} onChange={setDomainId} />
           </label>
           <label className="field">

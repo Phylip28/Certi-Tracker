@@ -4,6 +4,7 @@ import { WeekChart } from "../components/DailyChart";
 import { ErrorBox, KIND_COLOR } from "../components/common";
 import { TargetBadge } from "../components/ConfidenceBars";
 import { daysLabel, fmtClock, fmtDate, fmtHours, fmtMinutes, fmtPct, fmtTrend } from "../format";
+import { useProjectKind } from "../projectKinds";
 import { useElapsed, useLoad, useStore } from "../store";
 
 function SplitBar({ byKind }: { byKind: ByKind }) {
@@ -109,6 +110,7 @@ export function Dashboard() {
   const { data: d, error } = useLoad(api.dashboard);
   const { active, cert, projects } = useStore();
   const elapsed = useElapsed();
+  const { group } = useProjectKind();
 
   if (error) return <ErrorBox error={error} />;
   if (!d) return <div className="empty">Cargando…</div>;
@@ -198,16 +200,16 @@ export function Dashboard() {
 
       <div className="grid cols-3">
         <div className="card">
-          <div className="card-head"><h2>Tiempo por dominio</h2></div>
+          <div className="card-head"><h2>Tiempo por {group.one}</h2></div>
           {d.by_domain.every((x) => x.minutes === 0) ? (
-            <div className="empty">Aún no hay sesiones con dominio.</div>
+            <div className="empty">Aún no hay sesiones con {group.one}.</div>
           ) : (
             <div className="stack" style={{ gap: 10 }}>
               {d.by_domain.map((x) => (
                 <div key={x.code + x.name}>
                   <div className="small" style={{ display: "flex", gap: 8 }}>
                     <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={x.name}>
-                      {x.code === "—" ? x.name : `${x.code} · ${x.name}`}
+                      {x.code === "—" || !group.showCode ? x.name : `${x.code} · ${x.name}`}
                     </span>
                     <span className="num" style={{ whiteSpace: "nowrap" }}>{fmtMinutes(x.minutes)}</span>
                   </div>

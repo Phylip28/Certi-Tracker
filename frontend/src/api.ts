@@ -10,6 +10,10 @@ export const KIND_LABEL: Record<Kind, string> = {
   evaluacion: "Evaluación",
 };
 
+/** Tipo de proyecto: decide qué secciones tiene (ver projectKinds.ts). */
+export type ProjectKind = "certificacion" | "curso";
+
+/** Dominio de un examen o, en un curso, un módulo. */
 export interface Domain {
   id: number;
   code: string;
@@ -25,6 +29,8 @@ export interface Project {
   code: string;
   /** Certificación o curso; puede ir vacío. */
   name: string;
+  kind: ProjectKind;
+  /** En un curso, la fecha meta para terminarlo. */
   exam_date: string | null;
   target_score: number;
   daily_goal_minutes: number;
@@ -39,14 +45,20 @@ export interface Project {
   sessions_count: number;
   exams_count: number;
   questions_count: number;
+  lessons_total: number;
+  lessons_done: number;
+  practices_count: number;
   readiness: number | null;
 }
 
 export type ProjectUpdate = Partial<
-  Pick<Project, "code" | "name" | "exam_date" | "target_score" | "daily_goal_minutes" | "exam_questions" | "exam_minutes">
+  Pick<Project, "code" | "name" | "kind" | "exam_date" | "target_score" | "daily_goal_minutes" | "exam_questions" | "exam_minutes">
 >;
 
 export type DomainInput = { name: string; weight: number };
+
+/** Módulo de un temario, con los títulos de sus lecciones. */
+export type ModuleInput = { name: string; lessons: string[] };
 
 /** Rellena el formulario de un proyecto nuevo; todo se puede cambiar. */
 export interface ProjectTemplate {
@@ -194,6 +206,7 @@ export interface Dashboard {
   certification: {
     code: string;
     name: string;
+    kind: ProjectKind;
     exam_date: string | null;
     days_to_exam: number | null;
     daily_goal_minutes: number;
@@ -236,6 +249,10 @@ const FIELD_LABEL: Record<string, string> = {
   exam_questions: "Preguntas del examen real",
   exam_minutes: "Minutos del examen real",
   label: "Descripción",
+  title: "Título",
+  lessons: "Lección",
+  modules: "Temario",
+  url: "Enlace",
   question: "Pregunta",
   question_number: "Número de pregunta",
   correct: "Correctas",
@@ -267,6 +284,8 @@ export function validationMessage(d: PydanticError): string {
       return `${field}: es obligatorio.`;
     case "string_too_long":
       return `${field}: admite hasta ${n(c.max_length)} caracteres.`;
+    case "too_long":
+      return `${field}: admite hasta ${n(c.max_length)} elementos.`;
     case "int_parsing":
     case "float_parsing":
     case "int_from_float":
@@ -327,7 +346,7 @@ async function request<T>(method: string, path: string, body?: unknown, project 
 export const api = {
   projects: () => request<Project[]>("GET", "/projects"),
   projectTemplates: () => request<ProjectTemplate[]>("GET", "/projects/templates"),
-  createProject: (body: Pick<Project, "code" | "name" | "exam_date" | "exam_questions" | "exam_minutes"> & { domains: DomainInput[]; copy_tools_from: number | null }) =>
+  createProject: (body: Pick<Project, "code" | "name" | "kind" | "exam_date" | "exam_questions" | "exam_minutes"> & { domains: DomainInput[]; modules: ModuleInput[]; copy_tools_from: number | null }) =>
     request<Project>("POST", "/projects", body),
   updateProject: (id: number, body: ProjectUpdate) => request<Project>("PATCH", `/projects/${id}`, body),
   activateProject: (id: number) => request<void>("POST", `/projects/${id}/activate`),

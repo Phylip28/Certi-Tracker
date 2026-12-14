@@ -1,11 +1,18 @@
 import { useEffect, useState } from "react";
 import { NavLink } from "react-router-dom";
-import { api, type Domain } from "../api";
+import { api, type Domain, type ProjectKind } from "../api";
 import { ErrorBox } from "../components/common";
 import { useConfirm } from "../components/ConfirmDialog";
 import { daysLabel, fmtDate, plural, todayISO } from "../format";
+import { KIND_ORDER, PROJECT_KINDS } from "../projectKinds";
 import { useAction, useLoad, useStore } from "../store";
 import { Tools } from "./Tools";
+
+/** Qué pasa al guardar un tipo distinto. Nada se borra: solo cambia lo que se ve. */
+const KIND_CHANGE: Record<ProjectKind, string> = {
+  curso: "Al guardar, Exámenes y Errores se ocultan y tus dominios pasan a ser los módulos del curso. No se borra nada: si vuelves a Certificación, todo sigue ahí.",
+  certificacion: "Al guardar, Contenido y Prácticas se ocultan y tus módulos pasan a ser dominios; los que creaste en el curso quedan sin peso. No se borra nada: si vuelves a Curso, todo sigue ahí.",
+};
 
 function GoalCard() {
   const { cert, bump, notify } = useStore();
@@ -17,11 +24,13 @@ function GoalCard() {
   const [target, setTarget] = useState(80);
   const [questions, setQuestions] = useState("");
   const [minutes, setMinutes] = useState("");
+  const [kind, setKind] = useState<ProjectKind>("certificacion");
 
   useEffect(() => {
     if (!cert) return;
     setCode(cert.code);
     setName(cert.name);
+    setKind(cert.kind);
     setExamDate(cert.exam_date ?? "");
     setGoal(cert.daily_goal_minutes);
     setTarget(cert.target_score);
@@ -30,6 +39,7 @@ function GoalCard() {
   }, [cert]);
 
   if (!cert) return null;
+  const info = PROJECT_KINDS[kind];
   return (
     <div className="card stack">
       <div className="card-head">
@@ -37,17 +47,24 @@ function GoalCard() {
       </div>
       <div className="row">
         <label className="field">Nombre del proyecto<input maxLength={60} value={code} onChange={(e) => setCode(e.target.value)} /></label>
-        <label className="field">Certificación o curso (opcional)<input maxLength={120} value={name} onChange={(e) => setName(e.target.value)} /></label>
+        <label className="field">{info.nameLabel}<input maxLength={120} value={name} onChange={(e) => setName(e.target.value)} /></label>
+        <label className="field">
+          Tipo de proyecto
+          <select value={kind} onChange={(e) => setKind(e.target.value as ProjectKind)}>
+            {KIND_ORDER.map((k) => <option key={k} value={k}>{PROJECT_KINDS[k].label}</option>)}
+          </select>
+        </label>
       </div>
+      {kind !== cert.kind && <div className="note">{KIND_CHANGE[kind]}</div>}
       <div className="row">
-        <label className="field">Fecha del examen<input type="date" value={examDate} onChange={(e) => setExamDate(e.target.value)} /></label>
+        <label className="field">{info.dateLabel}<input type="date" value={examDate} onChange={(e) => setExamDate(e.target.value)} /></label>
         <label className="field">Meta diaria (minutos)<input type="number" min={0} value={goal} onChange={(e) => setGoal(Number(e.target.value))} /></label>
-        <label className="field">Puntaje objetivo en simulacros (%)<input type="number" min={1} max={100} value={target} onChange={(e) => setTarget(Number(e.target.value))} /></label>
+        {kind === "certificacion" && <label className="field">Puntaje objetivo en simulacros (%)<input type="number" min={1} max={100} value={target} onChange={(e) => setTarget(Number(e.target.value))} /></label>}
       </div>
-      <div className="row">
+      {kind === "certificacion" && <div className="row">
         <label className="field pair">Preguntas del examen real<input type="number" min={1} value={questions} onChange={(e) => setQuestions(e.target.value)} /></label>
         <label className="field pair">Minutos del examen real<input type="number" min={1} value={minutes} onChange={(e) => setMinutes(e.target.value)} /></label>
-      </div>
+      </div>}
       <ErrorBox error={error} />
       <div className="row">
         <button
@@ -58,6 +75,7 @@ function GoalCard() {
               await api.updateProject(cert.id, {
                 code,
                 name,
+                kind,
                 exam_date: examDate || null,
                 daily_goal_minutes: goal,
                 target_score: target,
@@ -77,7 +95,7 @@ function GoalCard() {
 }
 
 function DomainRow({ d }: { d: Domain }) {
-  const { bump, notify } = useStore();
+  const { cert, bump, notify } = useStore();
   const confirm = useConfirm();
   const [code, setCode] = useState(d.code);
   const [name, setName] = useState(d.name);
@@ -121,6 +139,7 @@ function DomainRow({ d }: { d: Domain }) {
                   <>
                     <p><strong>{d.name}</strong> se quita de los desgloses de examen.</p>
                     <p>Las sesiones y preguntas que lo usaban se conservan, pero quedan sin dominio.</p>
+                    {Boolean(cert?.lessons_total) && <p>Si tenía lecciones de cuando el proyecto era un curso, se borran con él.</p>}
                   </>
                 ),
                 confirmLabel: "Borrar dominio",
@@ -380,7 +399,7 @@ export function Settings({ tab = "general" }: { tab?: "general" | "herramientas"
       ) : (
         <>
           <GoalCard />
-          <DomainsCard />
+          {cert?.kind === "certificacion" && <DomainsCard />}
           <DeadlinesCard />
           <BackupCard />
         </>

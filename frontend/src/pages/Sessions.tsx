@@ -4,9 +4,11 @@ import { DomainSelect, ErrorBox, KindBadge, KindSelect, ToolSelect, useNames } f
 import { TimerPanel } from "../components/TimerPanel";
 import { useConfirm, useDirty, useDiscardGuard } from "../components/ConfirmDialog";
 import { fmtDate, fmtMinutes, localDateTimeInput } from "../format";
+import { useProjectKind } from "../projectKinds";
 import { useAction, useLoad, useStore } from "../store";
 
 function ManualForm({ onDone }: { onDone: () => void }) {
+  const { group } = useProjectKind();
   const { bump, notify } = useStore();
   const { busy, error, setError, run } = useAction();
   const [startedAt, setStartedAt] = useState(localDateTimeInput(new Date(Date.now() - 60 * 60 * 1000)));
@@ -72,7 +74,7 @@ function ManualForm({ onDone }: { onDone: () => void }) {
           <ToolSelect value={toolId} onChange={setToolId} />
         </label>
         <label className="field">
-          Dominio
+          {group.title}
           <DomainSelect value={domainId} onChange={setDomainId} />
         </label>
       </div>
@@ -90,6 +92,7 @@ function ManualForm({ onDone }: { onDone: () => void }) {
 }
 
 function EditRow({ s, onClose }: { s: StudySession; onClose: () => void }) {
+  const { group } = useProjectKind();
   const { bump, notify } = useStore();
   const { busy, error, run } = useAction();
   const [kind, setKind] = useState<Kind | "">(s.kind);
@@ -127,7 +130,7 @@ function EditRow({ s, onClose }: { s: StudySession; onClose: () => void }) {
               <label className="field">Minutos<input type="number" min={1} value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} /></label>
             )}
             <label className="field">Herramienta<ToolSelect value={toolId} onChange={setToolId} /></label>
-            <label className="field">Dominio<DomainSelect value={domainId} onChange={setDomainId} /></label>
+            <label className="field">{group.title}<DomainSelect value={domainId} onChange={setDomainId} /></label>
           </div>
           <div className="row">
             <label className="field">Tema<input value={topic} onChange={(e) => setTopic(e.target.value)} /></label>
@@ -145,6 +148,7 @@ function EditRow({ s, onClose }: { s: StudySession; onClose: () => void }) {
 }
 
 export function Sessions() {
+  const { group } = useProjectKind();
   const { bump, notify } = useStore();
   const del = useAction();
   const confirm = useConfirm();
@@ -187,7 +191,7 @@ export function Sessions() {
                   <th className="right">Duración</th>
                   <th>Tipo</th>
                   <th>Tema</th>
-                  <th>Herramienta · Dominio</th>
+                  <th>Herramienta · {group.title}</th>
                   <th>Notas</th>
                   <th />
                 </tr>

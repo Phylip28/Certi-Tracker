@@ -116,7 +116,7 @@ export function Tools() {
 
       <ErrorBox error={del.error} />
       {tools.length === 0 && !form && (
-        <div className="card empty">Este proyecto aún no tiene herramientas. Agrega el curso o los simulacros con los que vas a estudiar.</div>
+        <div className="card empty">Este proyecto aún no tiene herramientas. Agrega lo primero que vayas a usar para estudiar.</div>
       )}
       <div className="tool-grid">
         {tools.map((t) => {

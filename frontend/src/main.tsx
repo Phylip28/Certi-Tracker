@@ -12,6 +12,7 @@ import { Settings } from "./pages/Settings";
 import { ConfirmProvider } from "./components/ConfirmDialog";
 import { ProjectSwitcher } from "./components/ProjectSwitcher";
 import { StoreProvider, useElapsed, useLoad, useStore } from "./store";
+import { useProjectKind, type Section } from "./projectKinds";
 import { useTheme } from "./theme";
 import "@fontsource-variable/bricolage-grotesque/opsz.css";
 import "@fontsource/atkinson-hyperlegible-next/400.css";
@@ -78,11 +79,16 @@ function NavItem({ to, icon, label, children }: { to: string; icon: string; labe
   );
 }
 
+/** Secciones que dependen del tipo de proyecto. */
+const SECTIONS: Record<Section, { label: string; page: ReactNode }> = {
+  examenes: { label: "Exámenes", page: <Exams /> },
+  errores: { label: "Errores", page: <Mistakes /> },
+};
+
 const TITLES: Record<string, string> = {
   "/": "Inicio",
   "/sesiones": "Sesiones",
-  "/examenes": "Exámenes",
-  "/errores": "Errores",
+  ...Object.fromEntries(Object.entries(SECTIONS).map(([k, s]) => [`/${k}`, s.label])),
   "/ajustes": "Ajustes",
   "/ajustes/herramientas": "Herramientas",
   "/proyectos": "Proyectos",
@@ -111,7 +117,9 @@ function Toast() {
 
 function Shell() {
   const { cert, error, bump } = useStore();
-  const { data: due } = useLoad(() => api.mistakes({ due: true }), [cert?.id]);
+  const { sections } = useProjectKind();
+  const reviews = sections.includes("errores");
+  const { data: due } = useLoad(() => (cert && reviews ? api.mistakes({ due: true }) : Promise.resolve([])), [cert?.id, reviews]);
   usePageTitle();
 
   return (
@@ -130,12 +138,13 @@ function Shell() {
         <nav className="nav stack" style={{ gap: 3 }} aria-label="Secciones">
           <NavItem to="/" icon="inicio" label="Inicio" />
           <NavItem to="/sesiones" icon="sesiones" label="Sesiones"><TimerPill /></NavItem>
-          <NavItem to="/examenes" icon="examenes" label="Exámenes" />
-          <NavItem to="/errores" icon="errores" label="Errores">
-            {due && due.length > 0 && (
-              <span className="count" aria-label={`${due.length} por repasar hoy`}>{due.length}</span>
-            )}
-          </NavItem>
+          {sections.map((s) => (
+            <NavItem key={s} to={`/${s}`} icon={s} label={SECTIONS[s].label}>
+              {s === "errores" && due && due.length > 0 && (
+                <span className="count" aria-label={`${due.length} por repasar hoy`}>{due.length}</span>
+              )}
+            </NavItem>
+          ))}
         </nav>
         {/* Lo que se toca de vez en cuando va aparte, para que la navegación sea solo lo diario. */}
         <div className="sidebar-foot">
@@ -156,8 +165,10 @@ function Shell() {
         {cert && <Routes key={cert.id}>
           <Route path="/" element={<Dashboard />} />
           <Route path="/sesiones" element={<Sessions />} />
-          <Route path="/examenes" element={<Exams />} />
-          <Route path="/errores" element={<Mistakes />} />
+          {/* Una sección que este tipo de proyecto no tiene lleva al inicio. */}
+          {(Object.keys(SECTIONS) as Section[]).map((s) => (
+            <Route key={s} path={`/${s}`} element={sections.includes(s) ? SECTIONS[s].page : <Navigate to="/" replace />} />
+          ))}
           <Route path="/ajustes" element={<Settings />} />
           <Route path="/ajustes/herramientas" element={<Settings tab="herramientas" />} />
           {/* Dirección anterior, por si quedó en favoritos. */}

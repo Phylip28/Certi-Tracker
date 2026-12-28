@@ -7,24 +7,24 @@
 
 ## Changed This Session
 
-- Code or behavior added: `Certification.kind`, `Lesson`, `Practice`, routers `lessons` and `practices`,
-  `frontend/src/projectKinds.ts` (the only place that says what each kind shows), pages `Content` and `Practices`.
-- Finishing the timer pauses it and opens `FinishSessionDialog`; `POST /sessions/{id}/stop` accepts all session data.
-- Infrastructure or harness changes: none.
+- Code or behavior added: none in the app.
+- Infrastructure or harness changes: CI in GitHub Actions, Dependabot, guide in `docs/devops/01-ci.md`.
 
 ## Broken Or Unverified
 
 - Known defect: none known.
-- Unverified path: migration 0005 on the user's real database.
+- Unverified path: migration 0005 on the user's real database; the `imagen` job, which only runs on `main`.
 - Risk for the next session: a course module is a `Domain`. Deleting a domain also deletes its lessons, even when the
   project is currently a certification and the lessons are hidden.
 
 ## Next Best Step
 
-- Highest-priority unfinished feature: none agreed. Notes per module (Apuntes) was offered and the user left it out.
-- Why it is next: n/a
-- What counts as passing: n/a
-- What must not change during that step: changing the kind of a project must never delete data.
+- Highest-priority unfinished feature: phase 2, publish the images to GHCR with `sha-<commit>` and `latest` tags.
+- Before it: merge the phase 1 pull request, see `imagen` pass on `main`, then require the check "CI aprobado" on `main`.
+- Later phases: 3, one EC2 with Docker Compose, Terraform and Caddy (HTTPS and password: the API has no login);
+  4, automatic deploy with OIDC and SSM. Open questions for the user: age of the AWS account, sample or real data, domain.
+- What counts as passing: a documentation change publishes nothing; a backend change publishes only the API image.
+- What must not change during that step: the main containers and `db-data`.
 
 ## Commands
 

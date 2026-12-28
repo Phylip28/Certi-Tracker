@@ -1,0 +1,33 @@
+# Dependabot abre un PR cuando hay versiones nuevas; el CI lo prueba y tú decides si lo mezclas.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: pip
+    directory: /backend
+    schedule:
+      interval: weekly
+    groups:
+      backend:
+        patterns: ["*"]
+
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+    groups:
+      frontend:
+        patterns: ["*"]
+
+  # Sin e2e: la versión de Playwright debe ser la misma en su Dockerfile y en requirements.txt,
+  # y Dependabot las subiría en PR separados que fallarían los dos.
+  - package-ecosystem: docker
+    directories: [/backend, /frontend]
+    schedule:
+      interval: weekly

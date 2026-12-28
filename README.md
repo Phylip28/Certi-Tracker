@@ -1,5 +1,7 @@
 # Certi-Tracker
 
+[![CI](https://github.com/Phylip28/Certi-Tracker/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Phylip28/Certi-Tracker/actions/workflows/ci.yml)
+
 Centro de estudio personal para preparar certificaciones (o cualquier otra cosa que estudies). Arranca con la
 **Solutions Architect – Associate (SAA-C03)** y sigue con la ruta
 SAA → CloudOps → DevOps Professional: cada certificación es un **proyecto** con sus propios datos.
@@ -147,6 +149,11 @@ Decisiones a tener en cuenta:
   cambiar el tipo de un proyecto no mueve datos. Las lecciones y las prácticas cuelgan de él.
 - **Los cálculos se hacen en Python, no en SQL.** El volumen de datos es pequeño, y así
   la lógica no depende del motor de base de datos. Eso facilita migrar a la nube.
+
+## Integración continua
+
+Cada PR se prueba en GitHub Actions, y al llegar a `main` se construyen solo las imágenes cuyo código cambió. La
+explicación, línea a línea, está en [`docs/devops/01-ci.md`](docs/devops/01-ci.md).
 
 ## Trabajar con agentes de código
 

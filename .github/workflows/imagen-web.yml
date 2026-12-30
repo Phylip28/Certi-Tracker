@@ -1,0 +1,23 @@
+name: Imagen web
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "frontend/**"
+      - "!**/*.md"
+      - ".github/workflows/imagen-web.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  construir:
+    name: Construir la imagen
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/build-push-action@v7
+        with:
+          context: frontend
+          push: false

@@ -16,5 +16,5 @@ def first_review(today: date) -> date:
 
 
 def apply_review(box: int, correct: bool, today: date) -> tuple[int, date]:
-    new_box = min(box + 1, MAX_BOX) if correct else 1
+    new_box = box + 1 if correct else 1
     return new_box, today + timedelta(days=INTERVALS[new_box])

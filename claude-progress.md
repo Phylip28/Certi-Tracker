@@ -7,10 +7,22 @@ Read this file when you start and update it before you finish. Newest session fi
 - Repository root: this directory
 - Standard startup path: `./init.sh` (test copy at http://localhost:8090)
 - Standard verification path: `cd backend && pytest`, then `docker compose --profile test run --rm --build e2e`
-- Current highest-priority unfinished feature: none agreed with the user
+- Current highest-priority unfinished feature: DevOps pipeline (CI → GHCR → AWS), phase 1 of 4 in progress
 - Current blocker: none
 
 ## Session Log
+
+### Session 002
+
+- Date: 2026-12-30
+- Goal: portfolio DevOps pipeline, phase 1. The user is learning: explain in the chat, push only when asked.
+- Completed: `ci.yml` tests every pull request; `imagen-api.yml` and `imagen-web.yml` build one image each on `main`,
+  filtered with `paths`. Nothing is published yet.
+- Verification run: `./init.sh`, actionlint, backend 44 passed, end-to-end 39 passed.
+- Commits: branch `ci/pipeline`.
+- Known risk or unresolved issue: the image workflows do not wait for the tests. The `Protect Main` ruleset already
+  requires a pull request, but not passing checks.
+- Next best step: see `session-handoff.md`.
 
 ### Session 001
 

@@ -7,24 +7,24 @@
 
 ## Changed This Session
 
-- Code or behavior added: `Certification.kind`, `Lesson`, `Practice`, routers `lessons` and `practices`,
-  `frontend/src/projectKinds.ts` (the only place that says what each kind shows), pages `Content` and `Practices`.
-- Finishing the timer pauses it and opens `FinishSessionDialog`; `POST /sessions/{id}/stop` accepts all session data.
-- Infrastructure or harness changes: none.
+- Code or behavior added: none in the app.
+- Infrastructure or harness changes: three GitHub Actions workflows (tests, API image, web image).
 
 ## Broken Or Unverified
 
 - Known defect: none known.
-- Unverified path: migration 0005 on the user's real database.
+- Unverified path: migration 0005 on the user's real database; the workflows have not run on GitHub yet.
 - Risk for the next session: a course module is a `Domain`. Deleting a domain also deletes its lessons, even when the
   project is currently a certification and the lessons are hidden.
 
 ## Next Best Step
 
-- Highest-priority unfinished feature: none agreed. Notes per module (Apuntes) was offered and the user left it out.
-- Why it is next: n/a
-- What counts as passing: n/a
-- What must not change during that step: changing the kind of a project must never delete data.
+- Highest-priority unfinished feature: finish phase 1. Open the pull request of `ci/pipeline` when the user asks,
+  then require the three jobs of `ci.yml` in the `Protect Main` ruleset (it already requires a pull request).
+- Why it is next: the image workflows do not wait for the tests; the required checks are what keeps broken code out.
+- What counts as passing: a failing test blocks the merge; a backend change builds only the API image.
+- What must not change during that step: the main containers and `db-data`.
+- Later: caching, Trivy, Dependabot, weekly rebuild, actions pinned by SHA; then GHCR and AWS.
 
 ## Commands
 
